@@ -226,11 +226,11 @@ class TestPluginSourcePins:
         assert "g_extractor_state" in code
 
     def test_plugin_version_bumped(self):
-        assert '#define PLUGIN_VERSION "v0.8055"' in self._code()
+        assert '#define PLUGIN_VERSION "v0.8056"' in self._code()
 
     def test_toast_counts_six_flags(self):
         code = self._code()
-        assert "(%d/6 features ON)" in code
+        assert "(%d/7 features ON)" in code
         tail = code.split("enabled_count =")[1].split("memset")[0]
         assert "g_feature_game_data_extractor" in tail
 

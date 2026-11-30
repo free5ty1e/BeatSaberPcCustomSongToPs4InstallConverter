@@ -236,3 +236,20 @@ staged but never committed or summarized).
   BeatmapLevelSO.get_environmentName (RVA 0x962230) — diagnostic AND likely the M14 override
   mechanism. (walk_blob's layout proven: 28B header + m_Name + version + 5 strings + PPtr +
   8 floats + cover PPtr + 2 env strings + envNames[] + colorSchemes[] + sets.)
+
+## Cycle 8 — Exp 300: the M14 env hook built + deployed (plugin v0.8056)
+
+- The user approved the hook approach. Implemented: HOOK_INIT(hook_get_environment_name) +
+  `get_environment_name_hook` (logs songName from this+0x28 + the returned env string,
+  change-throttled, 400-line cap) + install in try_install_tmp_hook (il2cpp_base + 0x962230)
+  + the `enable_environment_control` flag (all THREE sync points: plugin load_features,
+  pipeline DEFAULT_FEATURES, webapp KNOWN_FLAGS) + toast N/7. Plugin v0.8056.
+- THE TOOLCHAIN RESTORED: the container rebuild had wiped clang + /opt/openorbis. Ran
+  .devcontainer/openorbis/install_openorbis_complete.sh (clang+lld+SDK) + copied the GoldHEN
+  SDK into the toolchain (include/GoldHEN/, lib/libGoldHEN_Hook.a + crtprx.o). BOTH steps
+  persisted in both postCreateCommands. The repo `make` works again.
+- Webapp 0.6.23 (KNOWN_FLAGS + TOAST_VERSION v0.8056 + index.html 7/7). 7 version/flag-pin
+  tests updated. FULL SUITE: 1076 passed / 3 skipped; ruff clean.
+- DEPLOYED: v0.8056 + plugins.ini verified; the PS4 log CLEARED for the session.
+- AWAITING: the user's in-VR browse session (ATTITUDE → Mirror → RS → BTS), then the log
+  pull + the [ENV] analysis.

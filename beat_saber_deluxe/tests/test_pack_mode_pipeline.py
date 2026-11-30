@@ -1020,7 +1020,7 @@ class TestSongPreviewsFlagGating:
         main_cpp = os.path.join(PROJECT_ROOT, "src", "main.cpp")
         with open(main_cpp) as f:
             code = f.read()
-        assert "(%d/6 features ON)" in code
+        assert "(%d/7 features ON)" in code
         # every feature flag participates in the enabled_count sum (M11 added
         # the 5th: enable_in_game_plugin_toggle)
         tail = code.split("enabled_count =")[1].split("memset")[0]

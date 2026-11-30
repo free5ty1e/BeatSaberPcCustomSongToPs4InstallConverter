@@ -5,6 +5,14 @@ It never re-implements conversion, deploy, or validation logic — every deploy 
 subprocess argv call to the pipeline (plan:
 `.agent/plans/web-app-song-conversion-pipeline-interface.md`).
 
+## 0.6.23 (2026-11-13)
+### Added — M14: the `enable_environment_control` flag surface
+- `KNOWN_FLAGS`/`DEFAULTS_TRUE` gain `enable_environment_control` (the M14
+plugin hook flag; defaults ON per the fresh-install directive) — the flag
+renders on the Feature Flags tab and in the PS4 state views.
+- The toast version constant + the index.html fallback count track the plugin
+(v0.8056, 7/7 features ON).
+
 ## 0.6.22 (2026-10-25)
 ### Added — the Test Songs card: preview, download, MP3 (Exp 288)
 - **A dedicated Test Songs card in the Song Picker tab** (between the map-ID

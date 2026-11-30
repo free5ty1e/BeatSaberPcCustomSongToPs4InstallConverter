@@ -4563,6 +4563,10 @@ DEFAULT_FEATURES = {
     # pipeline needs out of the game's own mounts during a normal boot;
     # --pull-game-data mirrors them into the local game_data cache.
     "enable_game_data_extractor": True,
+    # M14: environment control — the plugin's get_environmentName hook
+    # (read-only env diagnostics at this stage; the per-song env override
+    # rides the same hook). Read-only logging, safe to default ON.
+    "enable_environment_control": True,
 }
 
 def _get_local_features_path(project_root: str = PROJECT_ROOT) -> str:

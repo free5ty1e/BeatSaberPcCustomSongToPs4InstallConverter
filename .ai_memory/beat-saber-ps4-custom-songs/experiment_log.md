@@ -227,3 +227,27 @@ Archived logs: `experiment_log_archive/` (the previous feature ended at Exp
   `BeatmapLevelSO.get_environmentName` (RVA 0x962230) in the plugin** — the M11 IL2CPP
   machinery — and log the game's env resolution per song while browsing a showing vs a blank
   song. The same hook doubles as the per-song env OVERRIDE (runtime, no bundle patching).
+
+### Experiment 300: the M14 env hook SHIPPED — plugin v0.8056 deployed, awaiting the in-VR session (2026-11-13)
+- **The hook:** `BeatmapLevelSO.get_environmentName` (RVA 0x962230) Detoured in the plugin
+  (the M5/M11 IL2CPP machinery). Returns EnvironmentName BY VALUE (a struct wrapping one
+  string pointer → RAX). Logs `[ENV] get_environmentName: song='<songName from this+0x28>'
+  -> '<env>'`, throttled to (song, env) changes with a 400-line cap. Read-only at this
+  stage; the same hook is the future per-song override point.
+- **`enable_environment_control` flag** (defaults ON — read-only logging; the override stage
+  gets its own gate/decision). All THREE sync points updated: plugin load_features + absent
+  defaults, pipeline DEFAULT_FEATURES, webapp KNOWN_FLAGS/DEFAULTS_TRUE. Boot toast N/7;
+  the `features:` line gains `environment_control=`.
+- **THE TOOLCHAIN RESTORED (the devcontainer-rebuild lesson, now persisted):** clang/lld +
+  the OpenOrbis SDK (install_openorbis_complete.sh) + the GoldHEN SDK copied INTO the
+  toolchain (include/GoldHEN/*.h, lib/libGoldHEN_Hook.a + crtprx.o) — all wired into both
+  postCreateCommands. The repo `make` works again (the Oxytocin-restore failure explained).
+- **Versions:** plugin v0.8056 (CHANGELOG-PLUGIN), webapp 0.6.23 (KNOWN_FLAGS + TOAST_VERSION
+  + index.html count; CHANGELOG-WEBAPP), pipeline unchanged (DEFAULT_FEATURES is data).
+  7 version/flag-pin tests updated. Suite: 1076 passed / 3 skipped; ruff clean.
+- **DEPLOYED:** v0.8056 uploaded + plugins.ini verified; the PS4 log CLEARED for the
+  diagnostic session.
+- **NEXT (the user's in-VR session):** boot Beat Saber (toast reads 7/7), browse ATTITUDE
+  (billieeilish, SHOWS), then Mirror/AllTheGoodGirls (blank), optionally an RS song + a BTS
+  song; then the log pull reveals the game's per-song env resolution and pinpoints the
+  divergence.
