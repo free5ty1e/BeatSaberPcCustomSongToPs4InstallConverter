@@ -20,7 +20,7 @@
 #include <orbis/libkernel.h>
 #include <GoldHEN/Common.h>
 
-#define PLUGIN_VERSION "v0.8056"
+#define PLUGIN_VERSION "v0.8057"
 // Debug-variant indicator (Exp 278f, user request): the boot toast + the
 // log banner carry " DEBUG" when running the DEBUG=1 build (VERBOSE_LOG),
 // nothing for the release build — so logs and in-game toasts always show
@@ -893,6 +893,59 @@ static void* get_environment_name_hook(void* this_ptr, struct MethodInfo* method
     return result;
 }
 
+// ── M14 stage 2: EnvironmentsListModel env-name resolution hooks ────────
+// The get_environmentName getter NEVER fires (Exp 300: zero calls across two
+// sessions — the game reads the field directly or resolves elsewhere). The
+// REAL resolution point is EnvironmentsListModel (dump.cs 621250): it owns
+// _envInfoMap (serialized name → EnvironmentInfoSO) and is the single lookup
+// every env consumer must pass through. A failed Safe lookup returning NULL
+// is the prime blank-env suspect.
+//   GetEnvironmentInfoBySerializedName      RVA 0x963990
+//   GetEnvironmentInfoBySerializedNameSafe RVA 0x963A20
+// Hook shape: EnvironmentInfoSO* hook(this, System.String* name, MethodInfo*)
+// — the name arrives in RSI, the result leaves in RAX (NULL = lookup miss).
+static int g_envres_log_count = 0;
+static char g_envres_last[384] = {0};
+
+static void log_envres(const char* fn, void* name_str, void* result) {
+    if (g_envres_log_count >= 400) return;   // hard cap
+    char name[192] = {0};
+    char serial[192] = {0};
+    if (name_str) extract_utf16_string(name_str, name, sizeof(name));
+    int resolved = 0;
+    if (result) {
+        resolved = 1;
+        // EnvironmentInfoSO._serializedName @ 0x30 (dump.cs 620890ff)
+        void* serial_str = *(void**)((char*)result + 0x30);
+        if (serial_str) extract_utf16_string(serial_str, serial, sizeof(serial));
+    }
+    char line[448];
+    snprintf(line, sizeof(line), "%s('%s') -> %s%s%s", fn, name,
+             resolved ? "SO" : "NULL",
+             resolved ? " serial='" : "", resolved ? serial : "");
+    if (strcmp(line, g_envres_last) != 0) {
+        char logmsg[512];
+        snprintf(logmsg, sizeof(logmsg), "[ENVRES] %s", line);
+        log_write(logmsg);
+        strncpy(g_envres_last, line, sizeof(g_envres_last) - 1);
+        g_envres_log_count++;
+    }
+}
+
+HOOK_INIT(hook_envres_by_name);
+static void* envres_by_name_hook(void* this_ptr, void* name_str, struct MethodInfo* method) {
+    void* result = HOOK_CONTINUE(hook_envres_by_name, void* (*)(void*, void*, struct MethodInfo*), this_ptr, name_str, method);
+    if (g_feature_environment_control) log_envres("BySerializedName", name_str, result);
+    return result;
+}
+
+HOOK_INIT(hook_envres_by_name_safe);
+static void* envres_by_name_safe_hook(void* this_ptr, void* name_str, struct MethodInfo* method) {
+    void* result = HOOK_CONTINUE(hook_envres_by_name_safe, void* (*)(void*, void*, struct MethodInfo*), this_ptr, name_str, method);
+    if (g_feature_environment_control) log_envres("BySerializedNameSafe", name_str, result);
+    return result;
+}
+
 // ── In-game plugin toggle (M11): Move button + trigger hotkey ───────────────
 // v0.8050 REDESIGN (Exp 278c). The v0.8049 L3+R3 DS4 hotkey never fired on
 // hardware, and the boot log showed the ROOT CAUSE: dlsym(RTLD_DEFAULT,
@@ -1725,6 +1778,14 @@ static void try_install_tmp_hook(void) {
         Detour_Construct(&Detour_hook_get_environment_name, DetourMode_x64);
         Detour_DetourFunction(&Detour_hook_get_environment_name, env_target, (void*)get_environment_name_hook);
         log_write("[ENV] get_environmentName hook installed (M14 diagnostics, RVA 0x962230)");
+        // M14 stage 2: the REAL resolution point (the getter never fires — Exp 300)
+        uint64_t envres_target = il2cpp_base + 0x963990;       // GetEnvironmentInfoBySerializedName
+        uint64_t envres_safe_target = il2cpp_base + 0x963A20;  // GetEnvironmentInfoBySerializedNameSafe
+        Detour_Construct(&Detour_hook_envres_by_name, DetourMode_x64);
+        Detour_DetourFunction(&Detour_hook_envres_by_name, envres_target, (void*)envres_by_name_hook);
+        Detour_Construct(&Detour_hook_envres_by_name_safe, DetourMode_x64);
+        Detour_DetourFunction(&Detour_hook_envres_by_name_safe, envres_safe_target, (void*)envres_by_name_safe_hook);
+        log_write("[ENVRES] EnvironmentsListModel resolution hooks installed (RVA 0x963990 / 0x963A20)");
     }
 
     g_tmp_hook_installed = 1;

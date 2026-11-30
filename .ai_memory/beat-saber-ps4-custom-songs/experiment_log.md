@@ -251,3 +251,19 @@ Archived logs: `experiment_log_archive/` (the previous feature ended at Exp
   (billieeilish, SHOWS), then Mirror/AllTheGoodGirls (blank), optionally an RS song + a BTS
   song; then the log pull reveals the game's per-song env resolution and pinpoints the
   divergence.
+
+### Experiment 301: the getter NEVER fires — stage 2 hooks the REAL resolver (plugin v0.8057 deployed) (2026-11-13)
+- **The user's insight (correct):** the env displays at GAMEPLAY, not in the menu. Two
+  sessions (browse + the four-song gameplay test) produced ZERO get_environmentName calls —
+  the game never consults that getter. The env field is read directly or resolved elsewhere.
+- **The REAL resolution point found in dump.cs: `EnvironmentsListModel` (621250)** —
+  `_envInfoMap` (serialized name → EnvironmentInfoSO, built by CreateFromAddressables) with
+  `GetEnvironmentInfoBySerializedName` (RVA 0x963990) + `GetEnvironmentInfoBySerializedNameSafe`
+  (RVA 0x963A20). EVERY env consumer must pass through this map. A NULL from the Safe variant
+  = lookup miss = the prime blank-env suspect.
+- **v0.8057 deployed:** both resolver hooks added (gated by enable_environment_control),
+  logging `[ENVRES] <fn>('<name>') -> SO serial='...' | NULL` (change-throttled, capped).
+  Also found: the game's NATIVE override concept (`usingOverrideEnvironment` +
+  `GetOverrideEnvironmentInfoForType`) — the future implementation lever.
+- **AWAITING:** the user's gameplay session (ATTITUDE + Mirror + RS + BTS), then the
+  [ENVRES] analysis: WHICH names the game looks up per song and which lookups MISS.

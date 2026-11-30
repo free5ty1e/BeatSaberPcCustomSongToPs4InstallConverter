@@ -253,3 +253,18 @@ staged but never committed or summarized).
 - DEPLOYED: v0.8056 + plugins.ini verified; the PS4 log CLEARED for the session.
 - AWAITING: the user's in-VR browse session (ATTITUDE → Mirror → RS → BTS), then the log
   pull + the [ENV] analysis.
+
+## Cycle 9 — Exp 301: the getter never fires; the resolver hooks deployed (v0.8057)
+
+- The user's browse session: the hook installed but ZERO get_environmentName calls. The
+  user's insight (correct): the env displays at GAMEPLAY — they then PLAYED 4 songs
+  (bellyache/ATTITUDE, allthegoodgirls/Mirror, angry/RS, burningup/BTS) — STILL zero calls.
+  The game never consults the getter (direct field access or another path).
+- Log archived: bs_log_v0.8056_m14-env-hook-diagnostic_2026-11-13.txt (browse) +
+  bs_log_v0.8056_m14-env-hook-gameplay_2026-11-13.txt (gameplay). Console log cleared after
+  each pull.
+- dump.cs trace: the env consumer chain runs through EnvironmentsListModel (621250) —
+  _envInfoMap + GetEnvironmentInfoBySerializedName (0x963990) / Safe (0x963A20). ALSO found:
+  the game's NATIVE override concept (usingOverrideEnvironment +
+  GetOverrideEnvironmentInfoForType @ 633509).
+- v0.8057: both resolver hooks added + deployed; log cleared. AWAITING the gameplay session.

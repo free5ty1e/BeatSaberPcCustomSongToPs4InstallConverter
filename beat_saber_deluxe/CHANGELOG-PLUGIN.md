@@ -4,6 +4,22 @@ All notable changes to the GoldHEN plugin (`beat_saber_deluxe.prx`) are document
 
 **Version scheme:** Increment by **0.0001** per experiment (e.g. v0.80 → v0.8001 → v0.8002). This gives ample room to iterate before reaching v1.00.
 
+## [v0.8057] — 2026-11-13
+### Changed — M14 stage 2: the env-name RESOLUTION hooks (the getter never fires)
+- **Exp 300 field result: `BeatmapLevelSO.get_environmentName` is NEVER called** — zero
+  hook fires across two sessions (browse AND gameplay). The game reads the env field
+  directly or resolves elsewhere. The real resolution point is
+  `EnvironmentsListModel` (dump.cs 621250): `_envInfoMap` maps serialized env names to
+  `EnvironmentInfoSO` via `GetEnvironmentInfoBySerializedName` (RVA 0x963990) and the
+  null-tolerant `...Safe` variant (RVA 0x963A20).
+- Both resolvers are now hooked (gated by `enable_environment_control`): each lookup logs
+  `[ENVRES] <fn>('<requested name>') -> SO serial='<resolved>' | NULL` — change-throttled,
+  capped. **A NULL from the Safe variant is the prime blank-env suspect** (the game falls
+  back to an empty presentation when the env name misses the map).
+- Also discovered for the implementation stage: the game has a NATIVE override concept —
+  `StandardLevelScenesTransitionSetupDataSO.usingOverrideEnvironment` +
+  `EnvironmentsOverridesModel.GetOverrideEnvironmentInfoForType` (dump.cs 633509).
+
 ## [v0.8056] — 2026-11-13
 ### Added — M14: the environment-control hook (Exp 299 diagnostics, stage 1)
 - **`enable_environment_control` feature flag** (defaults ON per the fresh-install
