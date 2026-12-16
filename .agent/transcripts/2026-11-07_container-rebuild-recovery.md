@@ -268,3 +268,55 @@ staged but never committed or summarized).
   the game's NATIVE override concept (usingOverrideEnvironment +
   GetOverrideEnvironmentInfoForType @ 633509).
 - v0.8057: both resolver hooks added + deployed; log cleared. AWAITING the gameplay session.
+
+## Cycle 10 — Exp 302: the previews REGRESSION root-caused + fixed (pipeline v0.5370)
+
+- The user noticed the menu previews play STOCK audio again. Root cause confirmed from the
+  deploy logs + caches: the validation's extraction-scoped deploys (run 2 + run 3 §6.6)
+  shipped MODES-ONLY pack bundles for britney/bts/camellia/lizzo (the extraction's
+  custom_songs/ lacked 52 songs' audio → empty preview maps → no previews variants → the
+  silent modes fallback) with consistent redirects/catalogs (the verify's CRC guard checked
+  the entries' name, never the redirect target). billieeilish kept its previews build.
+- FIXES (pipeline v0.5370): (1) the entries keep the previews name when the live redirect
+  names previews (loud deploy failure > silent loss); (2) the empty-preview-map warning;
+  (3) the CRC guard validates the REDIRECT target + fails on the skew. 4 new regression
+  tests; `_live_redirect_value` routes through `_get_redirect_config_path` (the hermetic
+  seam). Two version-pin tests updated to v0.8057. Suite: 1080 passed / 3 skipped; ruff clean.
+- THE REPAIR (when the PS4 wakes): --deploy-pack-modes for britney/bts/camellia/lizzo from
+  the repo (fresh previews variants in the cache) + the RS previews-variant investigation.
+- The stage-2 (v0.8057) env-resolution session still PENDING — remind the user.
+
+## Cycle 11 — Exp 302 completed: the previews repair deployed (6/6 packs)
+
+- The PS4's live redirects confirmed the diagnosis (billie=previews; the other five=modes).
+- The repair: --deploy-pack-modes for all five affected packs — the previews variants were
+  already fresh in the repo cache (the RS variant existed; my earlier listing truncated) —
+  all six uploaded + catalog + redirects. The Oxytocin 4-byte size mismatch (an FTP-flake
+  upload truncation) caught by verify + fixed by the redeploy. Final: 6/6 previews,
+  --verify-ps4 PASSED.
+- AWAITING: the user's previews test + the stage-2 env session (v0.8057).
+
+## Cycle 12 — the crash: my envres hook's unprotected deref; v0.8058 (Exp 302 continued)
+
+- The user's first v0.8057 launch CRASHED. The crash log: the pack scan COMPLETED (all six
+  previews bundles loaded — the previews repair was innocent!) and the game died at the
+  song-list build = the first firing of the envres hooks. ROOT CAUSE: log_envres
+  dereferenced result+0x30 outside the SIGSEGV-protected extractor.
+- v0.8058: the deref removed (name + NULL/SO only — the diagnostic payload stands). Deployed;
+  the log cleared. The previews state STAYS (the bundles loaded cleanly at scan).
+- The offline previews-bundle diff (repo 22.3MB vs the extraction's known-good 8.2MB billie
+  previews): the difference = the NUMBER OF SLOTS BAKED (10 vs 1 — the extraction only had
+  Oxytocin's audio), the appended FSB5 slices structurally regular (1,764,125B strides), the
+  clip objects' offset fields differ per build as expected. No content defect found — the
+  bundles are probably fine; the boot will tell.
+
+## Cycle 13 — Exp 303: the wrong class hooked; the REAL surfaces; v0.8059 + the repair re-applied
+
+- The v0.8058 session: zero [ENVRES] calls AGAIN. The dump re-read: 0x962230 =
+  EnvironmentInfoSO's getter (the registry — wrong class!). The REAL surfaces: BLSO
+  .get_environmentName @ 0x988E30; BeatmapLevel.GetEnvironmentName(char, diff) @ 0x97E560
+  (the per-mode resolver = the override point); StandardLevelInfoSaveData @ 0x9D1650 (the
+  Info.dat path — confirming the user's "we ignore the map's env" at the code level).
+- v0.8059: the three correct hooks (protected derefs only) deployed. The previews repair
+  RE-APPLIED (the crash-rollback had reverted it — the user's stock-previews report was the
+  rollback state): 6/6 packs previews, verify PASSED.

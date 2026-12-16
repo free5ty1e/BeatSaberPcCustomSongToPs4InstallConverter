@@ -3403,6 +3403,22 @@ def _get_pack_modes_entries(config: dict, packs: list | None = None) -> list:
             variant = song_previews.previews_bundle_name(patched)
             if os.path.isfile(os.path.join(build_dir, variant)):
                 patched = variant
+            else:
+                # Exp 302: the variant file is missing LOCALLY — but if the LIVE
+                # redirect names the previews variant, silently falling back to
+                # modes-only would (a) lose the custom previews the deployed
+                # previews file still serves and (b) skew the catalog/redirect
+                # triple (the validation's extraction-scoped deploys shipped
+                # modes-only content this way and wiped the baked previews for
+                # four packs). Keep the previews name so the deploy fails LOUDLY
+                # on the missing local file instead of regressing silently.
+                live = _live_redirect_value(config, original)
+                if live and 'previews' in live:
+                    log.warning(
+                        f"  ⚠️  {pack}: previews variant '{variant}' missing in the build dir "
+                        f"but the LIVE redirect names it — keeping the previews name; build the "
+                        f"variant (run from a checkout with custom_songs/ audio) or the deploy fails")
+                    patched = variant
         entries.append({
             'pack': pack,
             'bundle_key': original,
@@ -3410,6 +3426,23 @@ def _get_pack_modes_entries(config: dict, packs: list | None = None) -> list:
             'local_path': os.path.join(build_dir, patched),
         })
     return entries
+
+
+def _live_redirect_value(config: dict, bundle_key: str) -> str | None:
+    """The LIVE redirect value for a bundle key (the redirects state file,
+    pull-before-push synced by every deploy), or None. Exp 302: lets the
+    entries/variant logic see what the game is ACTUALLY being served.
+    Resolves the path via _get_redirect_config_path (monkeypatch-able — the
+    chained-deploy tests isolate through it)."""
+    try:
+        path = _get_redirect_config_path()
+        if not os.path.isfile(path):
+            return None
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+        return (data.get('redirects') or {}).get(bundle_key)
+    except Exception:
+        return None
 
 def _resolve_target_pack(config: dict, target_name: str) -> str | None:
     """
@@ -3672,7 +3705,19 @@ def _ensure_previews_variants(config: dict, packs: list | None = None,
             preview_map = {sid: f for sid, f in preview_map.items()
                            if sid.lower() in tl}
         if not preview_map:
-            log.info(f"  ℹ️  {pack}: no previewable custom slots — variant not built")
+            # Exp 302: an empty preview map for a pack that HAS deployed custom
+            # slots usually means the local custom_songs/ audio is missing (an
+            # extraction-scoped context) — the deploy would then ship modes-only
+            # content and silently strip the live previews. Say so LOUDLY.
+            live = _live_redirect_value(config, album['packBundle'])
+            if live and 'previews' in live:
+                log.warning(
+                    f"  ⚠️  {pack}: no previewable slots resolvable locally (custom_songs/ "
+                    f"audio missing?) BUT the live redirect serves a previews variant — "
+                    f"deploying here would strip the custom previews. Run this deploy from a "
+                    f"checkout with the songs' audio, or accept the previews loss explicitly.")
+            else:
+                log.info(f"  ℹ️  {pack}: no previewable custom slots — variant not built")
             continue
         work = song_previews.patch_pack_previews(album, preview_map, modes_path)
         if work is None:
@@ -4318,11 +4363,33 @@ def verify_ps4_deployment(config: dict, packs: list | None = None) -> bool:
                     # each deployed pack bundle (they are large — this runs in
                     # full verify and post-deploy validation only) and
                     # computes the same catalog-scheme CRC.
+                    # Exp 302: the ENTRIES' name and the LIVE redirect value can
+                    # diverge (a deploy that fell back to modes-only while the
+                    # redirect still names the previews variant). The game loads
+                    # the REDIRECT target — validate THAT file, and fail loudly
+                    # on the skew itself.
+                    live_redirects = {}
+                    try:
+                        _lr = os.path.join(PROJECT_ROOT, 'redirects.json')
+                        if os.path.isfile(_lr):
+                            with open(_lr, encoding='utf-8') as _f:
+                                live_redirects = json.load(_f).get('redirects') or {}
+                    except Exception:
+                        pass
                     for e in entries:
                         me = manifest.get(e['bundle_key'])
                         if me is None:
                             continue
-                        remote_bundle_path = f"{afr_base}/{title_id}/{e['patched_bundle']}"
+                        live_val = live_redirects.get(e['bundle_key'])
+                        if live_val and live_val != e['patched_bundle']:
+                            log.warning(
+                                f"  ❌ {e['pack']}: REDIRECT/CATALOG SKEW — the live redirect names "
+                                f"'{live_val}' but this deploy's bundle is '{e['patched_bundle']}'. "
+                                f"The game loads the REDIRECT target; its CRC is NOT what the "
+                                f"catalog describes. Re-deploy the pack from a checkout whose "
+                                f"build dir holds the matching variant.")
+                            ok = False
+                        remote_bundle_path = f"{afr_base}/{title_id}/{live_val or e['patched_bundle']}"
                         bundle_tmp = os.path.join(tmpdir, e['patched_bundle'])
                         rb = sp.run(
                             ["lftp", "-u", user_part, "-p", str(ftp_port), ftp_host,

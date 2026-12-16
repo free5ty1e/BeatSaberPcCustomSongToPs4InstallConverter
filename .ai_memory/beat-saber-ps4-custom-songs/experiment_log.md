@@ -267,3 +267,82 @@ Archived logs: `experiment_log_archive/` (the previous feature ended at Exp
   `GetOverrideEnvironmentInfoForType`) — the future implementation lever.
 - **AWAITING:** the user's gameplay session (ATTITUDE + Mirror + RS + BTS), then the
   [ENVRES] analysis: WHICH names the game looks up per song and which lookups MISS.
+
+### Experiment 302: the previews REGRESSION root-caused + fixed (pipeline v0.5370) — the user's stock-preview report (2026-11-13)
+- **The user's report:** the menu previews play the ORIGINAL song audio again (M10's custom
+  previews regressed).
+- **THE ROOT CAUSE (confirmed from the deploy logs + the caches):** the validation's
+  extraction-scoped deploys (run 2 Nov-11 + run 3 Nov-13, §6.6) rebuilt the pack bundles
+  WITHOUT preview bakes — the extraction's `custom_songs/` had no audio for 52 of 53 songs →
+  empty preview maps → no previews variants → the entries silently fell back to MODES-ONLY →
+  deployed (modes names) + the redirects rewritten to the modes names + the catalog
+  regenerated consistently (why verify stayed green — the CRC guard checked the ENTRIES'
+  name, never the redirect target). britney/bts/camellia/lizzo lost their baked previews;
+  billieeilish kept them (the only previews variant in the extraction's cache).
+- **THE FIXES (pipeline v0.5370):** (1) `_get_pack_modes_entries` keeps the previews name
+  when the LIVE redirect names a previews variant even if the local file is missing — the
+  deploy fails LOUDLY instead of silently regressing (4 unit tests); (2)
+  `_ensure_previews_variants` warns loudly when a pack's preview map is empty while the live
+  redirect serves previews; (3) the post-deploy CRC guard now validates the file at the
+  REDIRECT target (the game's actual load path) + fails on the entries-vs-redirect skew.
+  `_live_redirect_value` routes through `_get_redirect_config_path` (the monkeypatch seam —
+  the chained-deploy tests stay hermetic). Suite: 1080 passed / 3 skipped; ruff clean.
+- **THE REPAIR (when the PS4 wakes):** `--deploy-pack-modes --pack-modes-packs
+  britneyspears,bts,camellia,lizzo` from the repo checkout (fresh previews variants built
+  14:31-33 are in the repo cache) + check the RS pack's previews file state (the RS previews
+  variant is missing from the repo cache — investigate why the preview round skipped it).
+
+### Experiment 302 (completion): the previews REPAIR deployed — 6/6 packs on the previews variants (2026-11-13)
+- **The PS4's live redirects (pulled fresh) confirmed the diagnosis exactly:**
+  billieeilish → previews variant; britneyspears/bts/camellia/lizzo/therollingstones →
+  MODES-ONLY (the validation deploys HAD rewritten the redirects — my earlier "previews
+  values" reads were stale mirrors).
+- **The repair:** `--deploy-pack-modes --pack-modes-packs
+  britneyspears,bts,camellia,lizzo,therollingstones` from the repo checkout — the previews
+  dirty-check found all six variants fresh (the RS previews variant EXISTS in the repo
+  cache — my earlier listing was truncated), all six uploaded + catalog + redirects.
+- **A straggler caught + fixed:** Oxytocin_v3.bundle differed by 4 bytes (local vs PS4 —
+  an upload truncation from the FTP-flakiness window); re-deployed via
+  --deploy-full --skip-plugin-deployment → Post-deploy validation PASSED.
+- **FINAL STATE:** 6/6 packs on the previews variants, --verify-ps4 PASSED. The menu
+  previews should play the CUSTOM songs' audio again across every pack.
+- NEXT: the user tests the previews + the pending stage-2 env session (v0.8057, the
+  [ENVRES] gameplay session).
+
+### Experiment 302 (the crash): the first v0.8057 launch crashed — MY HOOK's unprotected deref; v0.8058 fixes it (2026-11-14)
+- **The user's crash report** (right after the previews repair + the pending v0.8057 boot):
+  the crash log (bs_log_v0.8057_previews-crash_2026-11-14.txt, archived) shows the pack scan
+  COMPLETING (all six previews bundles + the stock packs loaded — THE PREVIEWS REPAIR WAS
+  INNOCENT) and the game dying at the song-list build — the first-ever firing of the v0.8057
+  envres hooks (the earlier "v0.8057" sessions were v0.8056; v0.8057 had never survived a
+  launch).
+- **ROOT CAUSE:** `log_envres` dereferenced `result + 0x30` (the resolved SO's serial name)
+  OUTSIDE the plugin's SIGSEGV-protected extractor — a non-EnvironmentInfoSO result = crash.
+- **THE FIX (v0.8058):** the hook logs the requested name + NULL/SO only — no result
+  dereference. The lesson is inlined at the hook: never deref returned IL2CPP objects
+  outside the protected extractor. Deployed; the log cleared.
+- **The previews state STAYS** (the six previews variants — the scan loaded them cleanly).
+  The rollback during the diagnosis (the extraction's 45/45 files) was superseded by the
+  diagnosis; the current state = the previews repair + v0.8058.
+
+### Experiment 303: the WRONG class hooked — the REAL env surfaces found; v0.8059 + the previews repair re-applied (2026-11-14)
+- **The v0.8058 session: ZERO [ENVRES] calls again** — even during the 4-song gameplay. BOTH
+  stage-1/2 hook targets are bypassed. The dump re-read revealed the error: **RVA 0x962230 is
+  `EnvironmentInfoSO.get_environmentName`** (the env REGISTRY's own getter — not the level
+  path!). The REAL surfaces:
+  - `BeatmapLevelSO.get_environmentName` @ **0x988E30** (returns EnvironmentName)
+  - **`BeatmapLevel.GetEnvironmentName(BeatmapCharacteristicSO*, BeatmapDifficulty)` @
+    0x97E560** — the runtime PER-MODE+DIFFICULTY resolver: THE per-song env selection point
+    (levelID @ this+0x18) — and the future M14 override point
+  - `StandardLevelInfoSaveData.get_environmentName` @ 0x9D1650 — the Info.dat parsing path
+    (custom songs never reach it — we ship no Info.dat — THE USER'S HYPOTHESIS CONFIRMED AT
+    THE CODE LEVEL)
+- **v0.8059 deployed:** the three correct hooks (all derefs SIGSEGV-protected — the Exp-302
+  lesson) + the previews repair RE-APPLIED (the crash-rollback had silently reverted it —
+  the user's "still stock previews" was the rollback state, not a repair failure): 6/6 packs
+  on the previews variants, --verify-ps4 PASSED.
+- **The previews story resolved:** the crash boot's scan loaded the previews bundles cleanly
+  (they were innocent); the rollback undid the repair; v0.8058 fixed the hook; this repair
+  restored the bakes.
+- NEXT: the user's session (the previews + the env) → the [ENVLVL] lines reveal the
+  per-mode/difficulty env resolution → the M14 override rides `BeatmapLevel.GetEnvironmentName`.

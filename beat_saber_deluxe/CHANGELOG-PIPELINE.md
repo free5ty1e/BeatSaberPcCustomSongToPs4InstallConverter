@@ -1,5 +1,27 @@
 # Pipeline Changelog
 
+## v0.5370 (2026-11-13)
+### Fixed — Exp 302: the silent previews-loss bug (the validation's extraction-scoped deploys stripped the baked previews)
+- **THE BUG:** `_get_pack_modes_entries` silently fell back to the modes-only
+  bundle whenever the modes+previews variant file was missing from the build
+  dir. Extraction-scoped deploys (the release validation's §6.6 union deploy,
+  whose build dir lacked the custom_songs/ audio) had EMPTY preview maps → no
+  previews variants → modes-only content deployed with a CONSISTENT
+  catalog/redirect triple — while the live redirects were rewritten AWAY from
+  the previews files that still served working bakes. Four packs
+  (britneyspears/bts/camellia/lizzo) lost their custom menu previews (stock
+  preview audio played); billieeilish kept its previews variant (the only one
+  in the extraction's cache).
+- **THE FIXES:** (1) the entries now KEEP the previews name when the live
+  redirect names a previews variant, even if the file is missing locally — the
+  deploy fails LOUDLY instead of regressing silently; (2)
+  `_ensure_previews_variants` warns loudly when a pack's preview map is empty
+  while the live redirect serves a previews variant; (3) the post-deploy CRC
+  guard now validates the file at the REDIRECT target (the game's actual load
+  path) and fails on the entries-vs-redirect skew itself.
+- The repair for the affected packs: `--deploy-pack-modes` from a checkout
+  whose build dir holds the previews variants (the repo cache has fresh ones).
+
 ## v0.5369 (2026-10-25)
 ### Changed — M15.4: the GRID-NATIVE selection (the user's Dragon play-test report)
 - **"Chaotic on Hard, notes a bit off the beat, the wrong note chosen from

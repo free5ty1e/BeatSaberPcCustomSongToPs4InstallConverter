@@ -20,7 +20,7 @@
 #include <orbis/libkernel.h>
 #include <GoldHEN/Common.h>
 
-#define PLUGIN_VERSION "v0.8057"
+#define PLUGIN_VERSION "v0.8059"
 // Debug-variant indicator (Exp 278f, user request): the boot toast + the
 // log banner carry " DEBUG" when running the DEBUG=1 build (VERBOSE_LOG),
 // nothing for the release build — so logs and in-game toasts always show
@@ -910,19 +910,14 @@ static char g_envres_last[384] = {0};
 static void log_envres(const char* fn, void* name_str, void* result) {
     if (g_envres_log_count >= 400) return;   // hard cap
     char name[192] = {0};
-    char serial[192] = {0};
     if (name_str) extract_utf16_string(name_str, name, sizeof(name));
-    int resolved = 0;
-    if (result) {
-        resolved = 1;
-        // EnvironmentInfoSO._serializedName @ 0x30 (dump.cs 620890ff)
-        void* serial_str = *(void**)((char*)result + 0x30);
-        if (serial_str) extract_utf16_string(serial_str, serial, sizeof(serial));
-    }
-    char line[448];
-    snprintf(line, sizeof(line), "%s('%s') -> %s%s%s", fn, name,
-             resolved ? "SO" : "NULL",
-             resolved ? " serial='" : "", resolved ? serial : "");
+    // Exp 302 crash lesson: NEVER dereference the returned SO outside the
+    // SIGSEGV-protected extractor — the v0.8057 build dereferenced
+    // result+0x30 unprotected and crashed the game at the first launch-time
+    // env resolution. The requested name + NULL/SO is the diagnostic payload.
+    char line[256];
+    snprintf(line, sizeof(line), "%s('%s') -> %s", fn, name,
+             result ? "SO" : "NULL");
     if (strcmp(line, g_envres_last) != 0) {
         char logmsg[512];
         snprintf(logmsg, sizeof(logmsg), "[ENVRES] %s", line);
@@ -943,6 +938,65 @@ HOOK_INIT(hook_envres_by_name_safe);
 static void* envres_by_name_safe_hook(void* this_ptr, void* name_str, struct MethodInfo* method) {
     void* result = HOOK_CONTINUE(hook_envres_by_name_safe, void* (*)(void*, void*, struct MethodInfo*), this_ptr, name_str, method);
     if (g_feature_environment_control) log_envres("BySerializedNameSafe", name_str, result);
+    return result;
+}
+
+// ── M14 stage 3: the CORRECT env hooks (Exp 302's zero-call lesson) ──────
+// The two stage-1/2 hooks NEVER fire: 0x962230 is EnvironmentInfoSO's own
+// name getter (the registry, not the level path) and the EnvironmentsListModel
+// resolvers are bypassed entirely. The dump reveals the REAL surfaces:
+//   BeatmapLevelSO.get_environmentName        RVA 0x988E30 (EnvironmentName)
+//   BeatmapLevel.GetEnvironmentName(
+//       BeatmapCharacteristicSO*, BeatmapDifficulty) RVA 0x97E560 — the
+//   runtime PER-MODE+DIFFICULTY resolver: THE per-song env selection point
+//   (and the future override point). StandardLevelInfoSaveData
+//   .get_environmentName (0x9D1650) documents the Info.dat path — which
+//   custom songs never reach (we ship no Info.dat).
+// EnvironmentName returns BY VALUE = a struct wrapping one string pointer
+// → RAX. ALL derefs go through the SIGSEGV-protected extractor only.
+static int g_envlvl_log_count = 0;
+static char g_envlvl_last[320] = {0};
+
+static void log_envlvl(const char* fn, void* level_ptr, unsigned long long level_id_off,
+                       int difficulty, void* result) {
+    if (g_envlvl_log_count >= 400) return;
+    char lid[192] = {0};
+    char envret[192] = {0};
+    if (level_ptr) {
+        void* id_str = *(void**)((char*)level_ptr + level_id_off);
+        if (id_str) extract_utf16_string(id_str, lid, sizeof(lid));
+    }
+    if (result) extract_utf16_string(result, envret, sizeof(envret));
+    char line[448];
+    snprintf(line, sizeof(line), "%s(level='%s' diff=%d) -> '%s'", fn,
+             lid[0] ? lid : "<null>", difficulty, envret[0] ? envret : "<null/Empty>");
+    if (strcmp(line, g_envlvl_last) != 0) {
+        char logmsg[512];
+        snprintf(logmsg, sizeof(logmsg), "[ENVLVL] %s", line);
+        log_write(logmsg);
+        strncpy(g_envlvl_last, line, sizeof(g_envlvl_last) - 1);
+        g_envlvl_log_count++;
+    }
+}
+
+HOOK_INIT(hook_blso_get_environment_name);
+static void* blso_get_environment_name_hook(void* this_ptr, struct MethodInfo* method) {
+    void* result = HOOK_CONTINUE(hook_blso_get_environment_name, void* (*)(void*, struct MethodInfo*), this_ptr, method);
+    if (g_feature_environment_control) log_envlvl("BLSO.get_environmentName", this_ptr, 0x20, -1, result);
+    return result;
+}
+
+HOOK_INIT(hook_bl_get_environment_name);
+static void* bl_get_environment_name_hook(void* this_ptr, void* characteristic, int difficulty, struct MethodInfo* method) {
+    void* result = HOOK_CONTINUE(hook_bl_get_environment_name, void* (*)(void*, void*, int, struct MethodInfo*), this_ptr, characteristic, difficulty, method);
+    if (g_feature_environment_control) log_envlvl("BL.GetEnvironmentName", this_ptr, 0x18, difficulty, result);
+    return result;
+}
+
+HOOK_INIT(hook_slisd_get_environment_name);
+static void* slisd_get_environment_name_hook(void* this_ptr, struct MethodInfo* method) {
+    void* result = HOOK_CONTINUE(hook_slisd_get_environment_name, void* (*)(void*, struct MethodInfo*), this_ptr, method);
+    if (g_feature_environment_control) log_envlvl("InfoSaveData.get_environmentName", this_ptr, 0x10, -1, result);
     return result;
 }
 
@@ -1786,6 +1840,17 @@ static void try_install_tmp_hook(void) {
         Detour_Construct(&Detour_hook_envres_by_name_safe, DetourMode_x64);
         Detour_DetourFunction(&Detour_hook_envres_by_name_safe, envres_safe_target, (void*)envres_by_name_safe_hook);
         log_write("[ENVRES] EnvironmentsListModel resolution hooks installed (RVA 0x963990 / 0x963A20)");
+        // M14 stage 3: the CORRECT level-env hooks (the stage-1/2 hooks never fire)
+        uint64_t blso_env = il2cpp_base + 0x988E30;   // BeatmapLevelSO.get_environmentName
+        uint64_t bl_env = il2cpp_base + 0x97E560;     // BeatmapLevel.GetEnvironmentName(char, diff)
+        uint64_t slisd_env = il2cpp_base + 0x9D1650;  // StandardLevelInfoSaveData.get_environmentName
+        Detour_Construct(&Detour_hook_blso_get_environment_name, DetourMode_x64);
+        Detour_DetourFunction(&Detour_hook_blso_get_environment_name, blso_env, (void*)blso_get_environment_name_hook);
+        Detour_Construct(&Detour_hook_bl_get_environment_name, DetourMode_x64);
+        Detour_DetourFunction(&Detour_hook_bl_get_environment_name, bl_env, (void*)bl_get_environment_name_hook);
+        Detour_Construct(&Detour_hook_slisd_get_environment_name, DetourMode_x64);
+        Detour_DetourFunction(&Detour_hook_slisd_get_environment_name, slisd_env, (void*)slisd_get_environment_name_hook);
+        log_write("[ENVLVL] BeatmapLevel(SO) env hooks installed (RVA 0x988E30 / 0x97E560 / 0x9D1650)");
     }
 
     g_tmp_hook_installed = 1;

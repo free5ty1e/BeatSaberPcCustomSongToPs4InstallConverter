@@ -28,6 +28,9 @@ from build_pack_mode_bundles import (
     validate_catalog_entries,
     walk_blob,
 )
+from pathlib import Path
+
+import full_custom_song_pipeline as f
 from full_custom_song_pipeline import (
     _ensure_pack_mode_bundles,
     _get_pack_bundle_redirects,
@@ -1006,3 +1009,61 @@ class TestClearSongNoGhostPacks:
         deployed = _resolve_deployed_packs(cfg)
         scope = ['britneyspears'] + [p for p in deployed if p != 'britneyspears']
         assert set(scope) == {'britneyspears', 'billieeilish', 'camellia'}
+
+
+class TestPreviewsVariantPreference:
+    """Exp 302: the entries must NOT silently fall back to modes-only when the
+    LIVE redirect names the previews variant — that silent fallback is how the
+    validation's extraction-scoped deploys stripped the baked previews from
+    four packs (the deployed previews files kept serving until the redirect
+    chain was rewritten to the modes bundles)."""
+
+    def _setup(self, tmp_path, monkeypatch, live_value):
+        cfg = _make_pack_modes_config(tmp_path, _song_ids_fixture())
+        build_dir = cfg['pack_modes']['build_dir']
+        os.makedirs(build_dir, exist_ok=True)
+        # the modes bundle exists; the previews variant does NOT
+        Path(build_dir, _RS_PATCHED).write_bytes(b'modes-content')
+        # previews ON via the local features.json
+        feats = os.path.join(str(tmp_path), 'features.json')
+        with open(feats, 'w') as fh:
+            json.dump({'enable_song_previews': True}, fh)
+        monkeypatch.setattr(f, '_get_local_features_path', lambda: feats)
+        # the LIVE redirect state — resolve via _get_redirect_config_path
+        # (the same monkeypatch seam the chained-deploy tests use)
+        rpath = tmp_path / 'redirects.json'
+        monkeypatch.setattr('full_custom_song_pipeline._get_redirect_config_path',
+                            lambda project_root=None: str(rpath))
+        live = {'redirects': {_RS: live_value}} if live_value else {'redirects': {}}
+        rpath.write_text(json.dumps(live))
+        return cfg
+
+    def test_live_previews_redirect_keeps_previews_name(self, tmp_path, monkeypatch):
+        prev_name = _RS_PATCHED.replace('_modes_assets_', '_modes_previews_assets_')
+        cfg = self._setup(tmp_path, monkeypatch, prev_name)
+        entries = _get_pack_modes_entries(cfg)
+        rs = next(e for e in entries if e['pack'] == 'demopacka')
+        assert rs['patched_bundle'] == prev_name
+        assert rs['local_path'].endswith(prev_name)
+
+    def test_live_modes_redirect_falls_back_to_modes(self, tmp_path, monkeypatch):
+        cfg = self._setup(tmp_path, monkeypatch, _RS_PATCHED)
+        entries = _get_pack_modes_entries(cfg)
+        rs = next(e for e in entries if e['pack'] == 'demopacka')
+        assert rs['patched_bundle'] == _RS_PATCHED
+
+    def test_no_live_state_falls_back_to_modes(self, tmp_path, monkeypatch):
+        cfg = self._setup(tmp_path, monkeypatch, None)
+        entries = _get_pack_modes_entries(cfg)
+        rs = next(e for e in entries if e['pack'] == 'demopacka')
+        assert rs['patched_bundle'] == _RS_PATCHED
+
+    def test_previews_off_falls_back_to_modes(self, tmp_path, monkeypatch):
+        cfg = self._setup(tmp_path, monkeypatch,
+                          _RS_PATCHED.replace('_modes_assets_', '_modes_previews_assets_'))
+        feats = os.path.join(str(tmp_path), 'features.json')
+        with open(feats, 'w') as fh:
+            json.dump({'enable_song_previews': False}, fh)
+        entries = _get_pack_modes_entries(cfg)
+        rs = next(e for e in entries if e['pack'] == 'demopacka')
+        assert rs['patched_bundle'] == _RS_PATCHED
