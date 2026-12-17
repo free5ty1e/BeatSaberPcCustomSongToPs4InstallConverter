@@ -226,7 +226,7 @@ class TestPluginSourcePins:
         assert "g_extractor_state" in code
 
     def test_plugin_version_bumped(self):
-        assert '#define PLUGIN_VERSION "v0.8057"' in self._code()
+        assert '#define PLUGIN_VERSION "v0.8059"' in self._code()
 
     def test_toast_counts_six_flags(self):
         code = self._code()

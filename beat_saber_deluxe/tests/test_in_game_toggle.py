@@ -284,7 +284,7 @@ class TestInGameToggleResearchedFacts:
 
 class TestInGameToggleVersions:
     def test_plugin_version_bumped(self):
-        assert '#define PLUGIN_VERSION "v0.8057"' in _code()
+        assert '#define PLUGIN_VERSION "v0.8059"' in _code()
 
     def test_debug_variant_indicator(self):
         """Exp 278f (user request): the boot toast + log banner carry ' DEBUG'

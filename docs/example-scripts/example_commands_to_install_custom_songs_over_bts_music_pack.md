@@ -162,177 +162,75 @@ In the `.sh` scripts this runs before the deployment loop and pauses with
 
 ---
 
-## Per-Song Pipeline Commands
+## Per-Song Pipeline Commands — The LMFAO Playlist
+
+**Party Rock Anthem is intentionally absent** — it already ships in the stock
+Interscope Mixtape pack. The remaining LMFAO catalog on BeatSaver covers 3
+distinct songs / 5 maps; the charts are Expert/E+-era maps, so the M15 descent
+engine generates the lower difficulties at deploy time (native-quality Easy/
+Normal/Hard per the official grammar).
 
 ```bash
-# 1. Blood Sweat & Tears → [YOUR CUSTOM SONG HERE]
-# Custom Song: [Song Name]
-# Artist: [Artist Name]
-# Album: [Album Name]
-# Year: [Year]
-# BeatSaver MAP_ID: [REPLACE_WITH_MAP_ID]
-# BeatSaver Link: https://beatsaver.com/maps/[REPLACE_WITH_MAP_ID]
-# Genre: [Genre]
-# BPM: [BPM]
-# Difficulties: 5/5 (Easy through Expert+)
-python3 tools/full_custom_song_pipeline.py     --download-beat-saver-song REPLACE_MAP_ID     --target BloodSweatAndTears     --pcm16     --no-pad     --convert-to-v3     --deploy-full
+# 1. Blood Sweat & Tears → Sorry For Party Rocking
+# Custom Song: Sorry For Party Rocking (2011)
+# Artist: LMFAO
+# BeatSaver MAP_ID: 5aca (the flagship — rating 0.944, 669 upvotes)
+# BeatSaver Link: https://beatsaver.com/maps/5aca
+# Genre: EDM / Party Rap
+python3 tools/full_custom_song_pipeline.py     --download-beat-saver-song 5aca     --target BloodSweatAndTears     --song-name "Sorry For Party Rocking"     --artist "LMFAO"     --pcm16     --no-pad     --convert-to-v3     --deploy-full
 ```
 
 ```bash
-# 2. Boy With Luv → [YOUR CUSTOM SONG HERE]
-# Custom Song: [Song Name]
-# Artist: [Artist Name]
-# Album: [Album Name]
-# Year: [Year]
-# BeatSaver MAP_ID: [REPLACE_WITH_MAP_ID]
-# BeatSaver Link: https://beatsaver.com/maps/[REPLACE_WITH_MAP_ID]
-# Genre: [Genre]
-# BPM: [BPM]
-# Difficulties: 5/5 (Easy through Expert+)
-python3 tools/full_custom_song_pipeline.py     --download-beat-saver-song REPLACE_MAP_ID     --target BoyWithLuv     --pcm16     --no-pad     --convert-to-v3     --deploy-full
+# 2. Burning Up → Sexy And I Know It
+# Custom Song: Sexy And I Know It (2011)
+# Artist: LMFAO
+# BeatSaver MAP_ID: 41d8a (the best-rated chart — rating 0.963)
+# BeatSaver Link: https://beatsaver.com/maps/41d8a
+# Genre: EDM / Party Rap
+python3 tools/full_custom_song_pipeline.py     --download-beat-saver-song 41d8a     --target BurningUp     --song-name "Sexy And I Know It"     --artist "LMFAO"     --pcm16     --no-pad     --convert-to-v3     --deploy-full
 ```
 
 ```bash
-# 3. Burning Up → [YOUR CUSTOM SONG HERE]
-# Custom Song: [Song Name]
-# Artist: [Artist Name]
-# Album: [Album Name]
-# Year: [Year]
-# BeatSaver MAP_ID: [REPLACE_WITH_MAP_ID]
-# BeatSaver Link: https://beatsaver.com/maps/[REPLACE_WITH_MAP_ID]
-# Genre: [Genre]
-# BPM: [BPM]
-# Difficulties: 5/5 (Easy through Expert+)
-python3 tools/full_custom_song_pipeline.py     --download-beat-saver-song REPLACE_MAP_ID     --target BurningUp     --pcm16     --no-pad     --convert-to-v3     --deploy-full
+# 3. Dionysus → Sexy And I Know It (Alt Chart)
+# Custom Song: Sexy And I Know It (2011)
+# Artist: LMFAO
+# BeatSaver MAP_ID: 1abc2 (an alternate chart — rating 0.918)
+# BeatSaver Link: https://beatsaver.com/maps/1abc2
+# Genre: EDM / Party Rap
+python3 tools/full_custom_song_pipeline.py     --download-beat-saver-song 1abc2     --target Dionysus     --song-name "Sexy And I Know It (Alt Chart)"     --artist "LMFAO"     --pcm16     --no-pad     --convert-to-v3     --deploy-full
 ```
 
 ```bash
-# 4. Dionysus → [YOUR CUSTOM SONG HERE]
-# Custom Song: [Song Name]
-# Artist: [Artist Name]
-# Album: [Album Name]
-# Year: [Year]
-# BeatSaver MAP_ID: [REPLACE_WITH_MAP_ID]
-# BeatSaver Link: https://beatsaver.com/maps/[REPLACE_WITH_MAP_ID]
-# Genre: [Genre]
-# BPM: [BPM]
-# Difficulties: 5/5 (Easy through Expert+)
-python3 tools/full_custom_song_pipeline.py     --download-beat-saver-song REPLACE_MAP_ID     --target Dionysus     --pcm16     --no-pad     --convert-to-v3     --deploy-full
+# 4. DNA → Shots feat. Lil Jon
+# Custom Song: Shots (2009)
+# Artist: LMFAO
+# BeatSaver MAP_ID: 12155 (the only Shots map — rating 0.453)
+# BeatSaver Link: https://beatsaver.com/maps/12155
+# Genre: EDM / Party Rap
+python3 tools/full_custom_song_pipeline.py     --download-beat-saver-song 12155     --target Dna     --song-name "Shots feat. Lil Jon"     --artist "LMFAO"     --pcm16     --no-pad     --convert-to-v3     --deploy-full
 ```
 
 ```bash
-# 5. DNA → [YOUR CUSTOM SONG HERE]
-# Custom Song: [Song Name]
-# Artist: [Artist Name]
-# Album: [Album Name]
-# Year: [Year]
-# BeatSaver MAP_ID: [REPLACE_WITH_MAP_ID]
-# BeatSaver Link: https://beatsaver.com/maps/[REPLACE_WITH_MAP_ID]
-# Genre: [Genre]
-# BPM: [BPM]
-# Difficulties: 5/5 (Easy through Expert+)
-python3 tools/full_custom_song_pipeline.py     --download-beat-saver-song REPLACE_MAP_ID     --target Dna     --pcm16     --no-pad     --convert-to-v3     --deploy-full
+# 5. Dope → Sexy And I Know It (Alt Chart 2)
+# Custom Song: Sexy And I Know It (2011)
+# Artist: LMFAO
+# BeatSaver MAP_ID: 1059 (an alternate chart — rating 0.702)
+# BeatSaver Link: https://beatsaver.com/maps/1059
+# Genre: EDM / Party Rap
+python3 tools/full_custom_song_pipeline.py     --download-beat-saver-song 1059     --target Dope     --song-name "Sexy And I Know It (Alt Chart 2)"     --artist "LMFAO"     --pcm16     --no-pad     --convert-to-v3     --deploy-full
 ```
 
 ```bash
-# 6. Dope → [YOUR CUSTOM SONG HERE]
-# Custom Song: [Song Name]
-# Artist: [Artist Name]
-# Album: [Album Name]
-# Year: [Year]
-# BeatSaver MAP_ID: [REPLACE_WITH_MAP_ID]
-# BeatSaver Link: https://beatsaver.com/maps/[REPLACE_WITH_MAP_ID]
-# Genre: [Genre]
-# BPM: [BPM]
-# Difficulties: 5/5 (Easy through Expert+)
-python3 tools/full_custom_song_pipeline.py     --download-beat-saver-song REPLACE_MAP_ID     --target Dope     --pcm16     --no-pad     --convert-to-v3     --deploy-full
 ```
 
-```bash
-# 7. Dynamite → [YOUR CUSTOM SONG HERE]
-# Custom Song: [Song Name]
-# Artist: [Artist Name]
-# Album: [Album Name]
-# Year: [Year]
-# BeatSaver MAP_ID: [REPLACE_WITH_MAP_ID]
-# BeatSaver Link: https://beatsaver.com/maps/[REPLACE_WITH_MAP_ID]
-# Genre: [Genre]
-# BPM: [BPM]
-# Difficulties: 5/5 (Easy through Expert+)
-python3 tools/full_custom_song_pipeline.py     --download-beat-saver-song REPLACE_MAP_ID     --target Dynamite     --pcm16     --no-pad     --convert-to-v3     --deploy-full
-```
-
-```bash
-# 8. FAKE LOVE → [YOUR CUSTOM SONG HERE]
-# Custom Song: [Song Name]
-# Artist: [Artist Name]
-# Album: [Album Name]
-# Year: [Year]
-# BeatSaver MAP_ID: [REPLACE_WITH_MAP_ID]
-# BeatSaver Link: https://beatsaver.com/maps/[REPLACE_WITH_MAP_ID]
-# Genre: [Genre]
-# BPM: [BPM]
-# Difficulties: 5/5 (Easy through Expert+)
-python3 tools/full_custom_song_pipeline.py     --download-beat-saver-song REPLACE_MAP_ID     --target FakeLove     --pcm16     --no-pad     --convert-to-v3     --deploy-full
-```
-
-```bash
-# 9. IDOL → [YOUR CUSTOM SONG HERE]
-# Custom Song: [Song Name]
-# Artist: [Artist Name]
-# Album: [Album Name]
-# Year: [Year]
-# BeatSaver MAP_ID: [REPLACE_WITH_MAP_ID]
-# BeatSaver Link: https://beatsaver.com/maps/[REPLACE_WITH_MAP_ID]
-# Genre: [Genre]
-# BPM: [BPM]
-# Difficulties: 5/5 (Easy through Expert+)
-python3 tools/full_custom_song_pipeline.py     --download-beat-saver-song REPLACE_MAP_ID     --target Idol     --pcm16     --no-pad     --convert-to-v3     --deploy-full
-```
-
-```bash
-# 10. MIC Drop → [YOUR CUSTOM SONG HERE]
-# Custom Song: [Song Name]
-# Artist: [Artist Name]
-# Album: [Album Name]
-# Year: [Year]
-# BeatSaver MAP_ID: [REPLACE_WITH_MAP_ID]
-# BeatSaver Link: https://beatsaver.com/maps/[REPLACE_WITH_MAP_ID]
-# Genre: [Genre]
-# BPM: [BPM]
-# Difficulties: 5/5 (Easy through Expert+)
-python3 tools/full_custom_song_pipeline.py     --download-beat-saver-song REPLACE_MAP_ID     --target MicDrop     --pcm16     --no-pad     --convert-to-v3     --deploy-full
-```
-
-```bash
-# 11. Not Today → [YOUR CUSTOM SONG HERE]
-# Custom Song: [Song Name]
-# Artist: [Artist Name]
-# Album: [Album Name]
-# Year: [Year]
-# BeatSaver MAP_ID: [REPLACE_WITH_MAP_ID]
-# BeatSaver Link: https://beatsaver.com/maps/[REPLACE_WITH_MAP_ID]
-# Genre: [Genre]
-# BPM: [BPM]
-# Difficulties: 5/5 (Easy through Expert+)
-python3 tools/full_custom_song_pipeline.py     --download-beat-saver-song REPLACE_MAP_ID     --target NotToday     --pcm16     --no-pad     --convert-to-v3     --deploy-full
-```
-
-```bash
-# 12. UGH! → [YOUR CUSTOM SONG HERE]
-# Custom Song: [Song Name]
-# Artist: [Artist Name]
-# Album: [Album Name]
-# Year: [Year]
-# BeatSaver MAP_ID: [REPLACE_WITH_MAP_ID]
-# BeatSaver Link: https://beatsaver.com/maps/[REPLACE_WITH_MAP_ID]
-# Genre: [Genre]
-# BPM: [BPM]
-# Difficulties: 5/5 (Easy through Expert+)
-python3 tools/full_custom_song_pipeline.py     --download-beat-saver-song REPLACE_MAP_ID     --target Ugh     --pcm16     --no-pad     --convert-to-v3     --deploy-full
-```
+**The other 7 BTS slots (Dynamite, FAKE LOVE, IDOL, MIC Drop, Not Today, UGH!,
+Blood Sweat & Tears) stay STOCK** — no BeatSaver maps exist for the remaining
+LMFAO songs yet. When new LMFAO maps land on BeatSaver, add them with the same
+pattern.
 
 ---
+
+## Where Target Metadata Lives---
 
 ## Where Target Metadata Lives
 

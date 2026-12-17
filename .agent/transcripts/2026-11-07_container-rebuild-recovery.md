@@ -320,3 +320,17 @@ staged but never committed or summarized).
 - v0.8059: the three correct hooks (protected derefs only) deployed. The previews repair
   RE-APPLIED (the crash-rollback had reverted it — the user's stock-previews report was the
   rollback state): 6/6 packs previews, verify PASSED.
+
+## Cycle 14 — the LMFAO playlist on the BTS pack + the billie manifest repair (Exp 303 cont.)
+
+- The user's request: the BTS example script/doc → the LMFAO songs (Party Rock Anthem
+  excluded — stock Interscope, found via song_ids). The BeatSaver reality: 3 songs / 5 maps.
+  All validated + the script/doc rewritten (the Britney comment-hint format — the batch
+  parser yields all 5 with the labels).
+- The 5 deploys PASSED (sox installed + persisted — the rebuild casualty). The BTS pack:
+  5 LMFAO + 7 stock (BoyWithLuv's test song cleared — it lives in lizzo).
+- The billie previews manifest row had the MODES crc (the scoped-rebuild recording bug's
+  fingerprint) — the forced rebuild + the re-record fixed it (the new warning fired as
+  designed). The CRC trio tests pass. Suite 1080/3.
+- PENDING: the lightshow experiment V1 (the Mirror source downloaded — the V4 lightshow
+  embedded in the difficulty .dat files) + the user's env session (the [ENVLVL] hooks).

@@ -346,3 +346,25 @@ Archived logs: `experiment_log_archive/` (the previous feature ended at Exp
   restored the bakes.
 - NEXT: the user's session (the previews + the env) → the [ENVLVL] lines reveal the
   per-mode/difficulty env resolution → the M14 override rides `BeatmapLevel.GetEnvironmentName`.
+
+### Experiment 303 (continued): the LMFAO playlist LIVE on the BTS pack + the billie manifest repair (2026-11-14)
+- **The user's request:** the BTS example script/doc's custom songs → the most popular
+  LMFAO songs (except Party Rock Anthem — already in the stock Interscope pack, found via
+  the song-IDs database: `PartyRockAnthem` in `interscope`).
+- **The BeatSaver reality:** 3 distinct LMFAO songs / 5 maps exist (Sorry For Party Rocking
+  5aca 0.944; Sexy And I Know It 41d8a 0.963 / 1abc2 0.918 / 1059 0.702; Shots 12155 0.453).
+  All 5 validated (the Ogg audio + the downloads). The Expert/E+-era charts → the descent
+  engine generates the lowers (the M15 feature doing its job).
+- **The script + doc rewritten** (the 5 LMFAO commands with --song-name/--artist, the
+  alternate charts labeled, the 7 remaining slots documented as stock); the comment hints in
+  the Britney format (`# Song N: <stock> → <label> (<artist>)`) — the batch parser now
+  yields all 5 entries with the correct labels (the web UI's predefined batch ✓).
+- **The 5 deploys: ALL PASSED** (sox was missing — a container-rebuild casualty — installed
+  + persisted in postCreateCommand). The BTS pack final state: 5 LMFAO songs + 7 stock
+  (BoyWithLuv's NES test song cleared — it survives in lizzo).
+- **A straggler caught by the new warning:** the billieeilish previews manifest row had the
+  MODES bundle's CRC under the previews name (the scoped-rebuild recording bug's fingerprint
+  — the Oxytocin-scoped rebuild updated the file but not the row; a follow-up fix). The
+  forced rebuild restored the full 9-slot bake (22.3MB, crc=2816563576 — deterministic, the
+  same as the 45/45-era build) + the row re-recorded + deployed. The CRC trio tests: 20
+  passed. Suite: 1080 passed / 3 skipped; ruff clean.
