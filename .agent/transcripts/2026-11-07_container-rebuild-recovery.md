@@ -334,3 +334,23 @@ staged but never committed or summarized).
   designed). The CRC trio tests pass. Suite 1080/3.
 - PENDING: the lightshow experiment V1 (the Mirror source downloaded — the V4 lightshow
   embedded in the difficulty .dat files) + the user's env session (the [ENVLVL] hooks).
+
+## Cycle 15 — the YouTube integration; the env hooks parked; the LMFAO playlist finalized (Exp 303)
+
+- The user: no repeated charts (the best Sexy chart only), more LMFAO songs via Beat Sage +
+  the MP3s, the YouTube automation + the webapp integration.
+- The env hooks: zero calls ×3 generations — the game reads the fields directly. PARKED;
+  the lightshow/LIGHTING theory is the mainline (the user's partial-lighting clue).
+- The lightshow audit: the emitted lightshows = the 4.0.0 schema (the beatmaps = 3.3.0);
+  the wiring complete; the parser behavior unknown → the experiment V1 (the schema
+  downgrade) queued.
+- The BTS slots: Dionysus/Dope cleared (the alt charts out — the user's no-repeats rule).
+  The BTS pack: 3 LMFAO + 9 stock, the slots await the Beat Sage songs.
+- The YouTube integration: webapp 0.6.24 — youtube_fetch.py (the URL validation, yt-dlp
+  -x --audio-format mp3, the sanitization, the timeout), the endpoints (the fetch + the
+  fetched listing), the staged-audio mode for the Beat Sage job (the traversal guard), the
+  UI (the fetch row + the fetched dropdown + the poller). 11 tests. yt-dlp installed +
+  persisted (the requirements-test.txt). The YouTube sources doc created (the songs table
+  + the slot plan).
+- The billie previews manifest repair (the stale row → the clean rebuild → the consistency
+  restored + deployed). Suite 1091/3; ruff clean.

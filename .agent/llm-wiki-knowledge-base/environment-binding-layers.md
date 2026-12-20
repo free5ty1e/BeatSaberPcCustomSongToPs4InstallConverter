@@ -117,3 +117,22 @@ plugin** (the M11 IL2CPP-hooking machinery) — log what the game asks/receives 
 the user browses a showing vs a blank song. If it returns the pack env for both, the failure
 is downstream (scene instantiation); if it differs, the SO lookup is the culprit — and the
 same hook becomes the per-song env OVERRIDE (no bundle patching needed at all).
+
+
+## Exp 303 addendum — the env hooks are DEAD; the LIGHTING is the lever
+
+**Three hook generations (v0.8056-v0.8059), ZERO resolution calls across four play
+sessions** — EnvironmentInfoSO's getter (0x962230 — the WRONG class), the EnvironmentsListModel
+resolvers (0x963990/0x963A20), BeatmapLevelSO.get_environmentName (0x988E30), and
+BeatmapLevel.GetEnvironmentName (0x97E560): the game reads the env fields DIRECTLY (no
+getters in the resolution path). The hook-based env-name control is unworkable without
+binary patches.
+
+**The pivot (the user's insight): the ENV always loads (the scenes bundle opens in every
+log); the LIGHTING is what varies.** The "blank env" perception = a lit-less env; the
+"partial lighting" observation = the lightshow content. The lever: the LIGHTSHOW files we
+ship. Finding: the emitted lightshows are the **4.0.0 schema** (the V4 event-box dialect)
+while the beatmaps are 3.3.0 — the PS4 parser's tolerance for 4.0.0 is the open question
+(the experiment matrix: the schema downgrade / the forced all-ON / the forced all-OFF).
+The fallback design (the user's): follow-the-map with a lights-on/off fallback, or force
+on/off — a conversion option + the webapp radio group.

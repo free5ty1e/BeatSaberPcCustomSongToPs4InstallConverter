@@ -368,3 +368,32 @@ Archived logs: `experiment_log_archive/` (the previous feature ended at Exp
   forced rebuild restored the full 9-slot bake (22.3MB, crc=2816563576 — deterministic, the
   same as the 45/45-era build) + the row re-recorded + deployed. The CRC trio tests: 20
   passed. Suite: 1080 passed / 3 skipped; ruff clean.
+
+### Experiment 303 (continued): the YouTube integration BUILT; the env hooks parked (zero calls ×3); the billie manifest repair (2026-11-14)
+- **The env hooks: DEFINITIVELY DEAD.** v0.8059's correct-RVA hooks (BeatmapLevelSO
+  .get_environmentName 0x988E30, BeatmapLevel.GetEnvironmentName 0x97E560, the InfoSaveData
+  0x9D1650) + the stage-1/2 hooks: ZERO calls across FOUR play sessions. The game reads the
+  env fields DIRECTLY (no getters in the resolution path) — the hook-based env-name control
+  is unworkable without binary patches. PARKED. The pivot: the user's LIGHTSHOW theory (the
+  env loads; the LIGHTING varies — the partial-lighting observation) — the lightshow
+  experiments are the mainline. The KB records the conclusion.
+- **The lightshow audit finding:** every converted song's lightshow is emitted in the
+  **4.0.0 schema** (the V4 event-box dialect) while the beatmaps are **3.3.0** (V3) — the
+  PS4 build's parser behavior for a 4.0.0 lightshow is the open question (the experiment
+  V1: the schema downgrade). The lightshow wiring is complete (every difficulty references
+  one — the Easy lightshow shared; the chiptunes carry a Common lightshow).
+- **The BTS slots: the duplicates REMOVED** (the user's no-repeats rule): Dionysus + Dope
+  cleared (the alt Sexy charts). The BTS pack: Sorry For Party Rocking + Sexy And I Know It
+  (the best chart) + Shots + 9 stock. The empty slots await the Beat Sage songs.
+- **The YouTube integration BUILT (webapp 0.6.24):** the Beat Sage card gains "Fetch audio
+  from YouTube" (the URL → yt-dlp → the MP3 → the fetched dropdown → the Beat Sage form's
+  staged-audio mode — no re-upload). The URL validation (the YouTube hosts only), the
+  filename sanitization, the 15-min timeout, the traversal guard on staged_audio, the
+  single-job doctrine, the personal-use disclosure. 11 new tests. The YouTube sources doc:
+  docs/example-scripts/lmfao_youtube_sources.md (the songs table with the search links + the
+  slot plan).
+- **The billie previews manifest repair:** the manifest row had the MODES crc under the
+  previews name (the stale-row inconsistency); the clean rebuild (the modes + previews + the
+  rows scrubbed → rebuilt) restored the full consistency (6,422,555/crc 3,691,215,397 +
+  22,299,663/crc 2,816,563,576 — the files match the rows exactly), deployed, --verify-ps4
+  PASSED. Suite: 1091 passed / 3 skipped; ruff clean.

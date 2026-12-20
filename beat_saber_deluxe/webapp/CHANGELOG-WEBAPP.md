@@ -5,6 +5,21 @@ It never re-implements conversion, deploy, or validation logic — every deploy 
 subprocess argv call to the pipeline (plan:
 `.agent/plans/web-app-song-conversion-pipeline-interface.md`).
 
+## 0.6.24 (2026-11-14)
+### Added — M14: the YouTube audio fetch (the LMFAO-playlist flow)
+- **Fetch audio from YouTube → Beat Sage → deploy, all from the Beat Sage
+  card**: paste a watch/shorts/youtu.be URL, hit Fetch — the job runs
+  yt-dlp (the best audio → MP3) into the Beat Sage uploads dir, streams the
+  console live, and refreshes the new "fetched audio" dropdown; the Beat Sage
+  form accepts the fetched file (the staged-audio mode — no re-upload).
+- The URL validation (the YouTube hosts only), the filename sanitization, the
+  15-minute timeout, the single-job doctrine (the cancel kills the whole
+  fetch), and the personal-use disclosure in the UI.
+- The endpoints: POST /api/youtube/fetch, GET /api/youtube/fetched; the Beat
+  Sage job accepts staged_audio (the traversal-guarded server-side file).
+- The BTS example script/doc: the LMFAO playlist (5 maps / 3 songs — the
+  alternate charts labeled; the batch parser yields all 5).
+
 ## 0.6.23 (2026-11-13)
 ### Added — M14: the `enable_environment_control` flag surface
 - `KNOWN_FLAGS`/`DEFAULTS_TRUE` gain `enable_environment_control` (the M14

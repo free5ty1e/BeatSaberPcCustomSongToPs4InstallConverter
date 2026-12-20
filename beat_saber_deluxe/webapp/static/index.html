@@ -123,6 +123,9 @@
         <label>Audio file
           <input type="file" id="bsage-audio" accept=".wav,.ogg,.flac,.mp3,.aiff,.egg,audio/*">
         </label>
+        <label>…or a fetched audio file <span class="muted">(from YouTube below)</span>
+          <select id="bsage-staged-audio"><option value="">— none —</option></select>
+        </label>
         <label>Song title
           <input id="bsage-title" type="text" placeholder="(defaults to the file name)">
         </label>
@@ -162,6 +165,12 @@
         <label class="chk"><input type="checkbox" class="bsage-event" value="DotBlocks" checked> DotBlocks</label>
         <label class="chk"><input type="checkbox" class="bsage-event" value="Obstacles" checked> Obstacles</label>
         <span class="muted">(their “Lights” checkbox looks real but their API rejects it — don't pick it on their site either)</span>
+      </div>
+      <div class="row optcheckrow">
+        <span class="muted">Fetch audio from YouTube</span>
+        <input id="ytfetch-url" type="text" placeholder="https://www.youtube.com/watch?v=…" style="flex:1">
+        <button id="btn-ytfetch" class="link local-only">Fetch audio (MP3)</button>
+        <span class="muted">— personal use: YouTube's terms apply to what you fetch; the audio lands above and never leaves this machine except to beatsage.com</span>
       </div>
       <button id="btn-bsage-generate" class="primary local-only">Generate map with Beat Sage</button>
       <span class="muted local-only">— takes a few minutes; the button turns into a live console</span><br>

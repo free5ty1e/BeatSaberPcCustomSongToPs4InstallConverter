@@ -27,3 +27,4 @@ quickjs>=1.19
 # FSB5 container parser — the song-previews tests roundtrip-verify our preview FSB5s
 # against an independent decoder
 fsb5>=1.0
+yt-dlp

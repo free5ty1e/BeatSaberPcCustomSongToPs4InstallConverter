@@ -315,9 +315,10 @@ async function generateWithBeatsage() {
       "process this audio (it gets uploaded to beatsage.com).", "bad");
     return;
   }
+  const staged = $("bsage-staged-audio").value;
   const file = $("bsage-audio").files[0];
-  if (!file) {
-    setResult("bsage-result", "Pick an audio file first (.wav/.ogg/.flac/.mp3/.aiff/.egg).", "bad");
+  if (!file && !staged) {
+    setResult("bsage-result", "Pick an audio file first (.wav/.ogg/.flac/.mp3/.aiff/.egg) — or fetch one from YouTube above.", "bad");
     return;
   }
   const diffs = bsageCheckedValues("bsage-diff");
@@ -336,8 +337,12 @@ async function generateWithBeatsage() {
   log.classList.remove("hidden");
   log.textContent = "";
   const fd = new FormData();
-  fd.append("audio", file);
-  fd.append("title", $("bsage-title").value.trim() || file.name.replace(/\.[^.]+$/, ""));
+  if (staged) {
+    fd.append("staged_audio", staged);
+  } else {
+    fd.append("audio", file);
+  }
+  fd.append("title", $("bsage-title").value.trim() || (staged ? staged.replace(/\.[^.]+$/, "") : file.name.replace(/\.[^.]+$/, "")));
   fd.append("artist", $("bsage-artist").value.trim() || "Unknown Artist");
   fd.append("difficulties", diffs.join(","));
   fd.append("modes", bsageCheckedValues("bsage-mode").join(",") || "Standard");
@@ -1886,6 +1891,94 @@ document.addEventListener("DOMContentLoaded", () => {
   $("bs-filter-enh").addEventListener("change", searchBeatSaver);
   $("btn-bs-lookup").addEventListener("click", lookupMapId);
   $("btn-bsage-generate").addEventListener("click", generateWithBeatsage);
+
+  // ── M14: the YouTube audio fetch (the LMFAO-playlist flow) ──
+  async function refreshFetchedAudio() {
+    if (state.mode !== "local-backend") return;
+    try {
+      const r = await fetch("/api/youtube/fetched");
+      const d = await r.json();
+      const sel = $("bsage-staged-audio");
+      const prev = sel.value;
+      sel.innerHTML = '<option value="">— none —</option>';
+      for (const f of (d.files || [])) {
+        const o = document.createElement("option");
+        o.value = f.name;
+        o.textContent = `${f.name}  (${(f.size / 1048576).toFixed(1)} MB)`;
+        sel.appendChild(o);
+      }
+      if (prev) sel.value = prev;
+    } catch (e) { /* the pages mode / the server down — silent */ }
+  }
+  function pollYouTubeFetch(after) {
+    api(`/api/jobs/lines?after=${after}`)
+      .then(j => {
+        const log = $("bsage-log");
+        if (j.lines && j.lines.length) {
+          log.textContent += j.lines.join("\n") + "\n";
+          log.scrollTop = log.scrollHeight;
+        }
+        if (j.running) {
+          setTimeout(() => pollYouTubeFetch(j.index || after), 1200);
+          return;
+        }
+        const btn = $("btn-ytfetch");
+        btn.disabled = false;
+        btn.textContent = "Fetch audio (MP3)";
+        refreshFetchedAudio();
+        if (j.job && j.job.exit_code === 0) {
+          setResult("bsage-result", "✅ Audio fetched — pick it in the dropdown above, then Generate with Beat Sage.", "ok");
+        } else {
+          setResult("bsage-result", `❌ The fetch failed (exit ${j.job ? j.job.exit_code : "?"}) — see the console.`, "bad");
+        }
+      })
+      .catch(e => {
+        $("btn-ytfetch").disabled = false;
+        $("btn-ytfetch").textContent = "Fetch audio (MP3)";
+      });
+  }
+
+  $("btn-ytfetch").addEventListener("click", async () => {
+    const url = $("ytfetch-url").value.trim();
+    const title = $("bsage-title").value.trim();
+    const result = $("bsage-result");
+    const log = $("bsage-log");
+    if (!url) {
+      setResult("bsage-result", "Paste a YouTube URL first.", "bad");
+      return;
+    }
+    if (state.mode !== "local-backend") {
+      setResult("bsage-result", "Command-builder mode can't fetch — use the local backend.", "bad");
+      return;
+    }
+    if (!$("bsage-rights").checked) {
+      setResult("bsage-result", "Tick the rights box first — you assert the right to fetch this audio for personal use.", "bad");
+      return;
+    }
+    const btn = $("btn-ytfetch");
+    btn.disabled = true;
+    btn.textContent = "Fetching…";
+    log.classList.remove("hidden");
+    log.textContent = "";
+    setResult("bsage-result", "", "");
+    try {
+      const fd = new FormData();
+      fd.append("url", url);
+      fd.append("title", title);
+      const r = await fetch("/api/youtube/fetch", { method: "POST", body: fd });
+      const d = await r.json();
+      if (!r.ok || !d.ok) {
+        setResult("bsage-result", d.detail || "The fetch failed to start.", "bad");
+        return;
+      }
+      pollYouTubeFetch(0);
+    } catch (e) {
+      setResult("bsage-result", `The fetch failed: ${e}`, "bad");
+      btn.disabled = false;
+      btn.textContent = "Fetch audio (MP3)";
+    }
+  });
+  refreshFetchedAudio();
   $("btn-bsage-testsong").addEventListener("click", useTestSong);
   $("btn-testsongs-attach").addEventListener("click", () => {
     // bridge: the Test Songs card → the Beat Sage form (select + attach)
