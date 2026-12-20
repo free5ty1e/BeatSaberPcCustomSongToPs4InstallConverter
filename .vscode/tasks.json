@@ -276,6 +276,50 @@
       "command": "bash -ic 'cz-fresh-key'",
       "problemMatcher": [],
       "group": "build"
+    },
+    {
+      "label": "Pi: Install",
+      "type": "shell",
+      "command": "curl -fsSL https://pi.dev/install.sh | sh && bash ${workspaceFolder}/.devcontainer/pi_persist_devcontainer.sh",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "new"
+      },
+      "detail": "Install the Pi coding agent (pi.dev installer) and persist its state into the workspace (.pi_persist + the home symlink) so sessions survive container rebuilds"
+    },
+    {
+      "label": "Pi: Upgrade Pi and Extensions then Launch",
+      "type": "shell",
+      "command": "pi update && pi",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "new"
+      },
+      "detail": "Update Pi itself, the installed extensions, and the model catalogs, then launch Pi in the workspace"
+    },
+    {
+      "label": "Pi: Persist Pi chats in Workspace",
+      "type": "shell",
+      "command": "bash ${workspaceFolder}/.devcontainer/pi_persist_devcontainer.sh",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "new"
+      },
+      "detail": "Migrate ~/.pi (sessions, auth, settings, extensions) into <workspace>/.pi_persist and symlink home back \u2014 run before rebuilding the container so nothing is lost"
+    },
+    {
+      "label": "Web App: Install and Run",
+      "type": "shell",
+      "command": "pip3 install --break-system-packages -r ${workspaceFolder}/requirements.txt -r ${workspaceFolder}/beat_saber_deluxe/requirements-test.txt && python3 ${workspaceFolder}/beat_saber_deluxe/webapp/server.py",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "new"
+      },
+      "detail": "Install the pipeline + web app Python dependencies, then launch the web app on http://127.0.0.1:8765"
     }
   ]
 }

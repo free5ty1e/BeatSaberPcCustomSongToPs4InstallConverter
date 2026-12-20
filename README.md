@@ -2,7 +2,7 @@
 
 **Custom song replacement for PlayStation 4 Beat Saber (CUSA12878, version 2.04)**
 
-**Plugin v0.8053 | Pipeline v0.5363 | Web app 0.6.11** — Self-contained single-song `--deploy-full` with clean slate backup, feature flags gated, post-deploy validation with deployed-bundle CRC verification, **surgical pack bundle patching for partial deploys**, **song previews that play each custom song's own audio in the menu** (`enable_song_previews`), **`--clear-target-song` for reverting slots**, **multi-pack incremental deploys that preserve every pack's custom songs**, **every difficulty slot filled with custom content at the true mapper BPM**, **OneSaber as blue dots**, **a global kill switch (`--set-feature enable_plugin=false`) to play 100% official songs without uninstalling anything — and an in-game hotkey — hold the Move button + trigger together for 2 seconds — that flips the switch from the couch with no PC at all**.
+**Plugin v0.8059 | Pipeline v0.5370 | Web app 0.6.24** — Self-contained single-song `--deploy-full` with clean slate backup, feature flags gated, post-deploy validation with deployed-bundle CRC verification, **surgical pack bundle patching for partial deploys**, **song previews that play each custom song's own audio in the menu** (`enable_song_previews`), **`--clear-target-song` for reverting slots**, **multi-pack incremental deploys that preserve every pack's custom songs**, **every difficulty slot filled with custom content at the true mapper BPM**, **OneSaber as blue dots**, **a global kill switch (`--set-feature enable_plugin=false`) to play 100% official songs without uninstalling anything — and an in-game hotkey — hold the Move button + trigger together for 2 seconds — that flips the switch from the couch with no PC at all**.
 
 Replace any Beat Saber DLC song's audio and beatmaps with community-made custom songs — no game modding required. Works via GoldHEN's file redirection hook and a PS4 plugin. The pipeline can target **any song** present in the game's `BeatmapLevelsData/` directory — not just the default set listed below.
 
@@ -11,6 +11,48 @@ More demonstration videos and screenshots can be found [here in docs/demos.md](d
 [Demo video v0.8053 plugin, v0.5363 converter](https://youtu.be/NsUhL8NioCA)
 [Demo video v0.8048 plugin, v0.5362 converter](https://youtu.be/vd4rVxODBmY)
 [Demo Video v0.8047 plugin, v0.5351 converter](https://youtu.be/WrqExCvC3d4)
+
+## ⚡ Quick Reference — Launch the Web App (existing users)
+
+Everything happens in the local web app: deploys, the batch playlists, Beat Sage
+(including fetching audio from YouTube), previews, the PS4 state dashboard, backups.
+
+```bash
+cd /workspace                                    # the repo (or your extracted release)
+python3 beat_saber_deluxe/webapp/server.py       # binds 127.0.0.1:8765 and opens the browser
+```
+
+- **Song Picker → Deploy** — search BeatSaver, pick a slot, watch the live console
+- **Batch** — the predefined pack playlists (one click, sequential deploys)
+- **Beat Sage** — AI-mapped songs from any audio, **including "Fetch audio from YouTube"**
+- **PS4 page** — the live console state (redirects, flags, custom songs); **Feature Flags** — the kill switch and friends
+- The in-game hotkey (hold **Move button + trigger** for 2s) toggles everything from the couch
+
+Stop the server with Ctrl+C. Port busy? The launcher offers the options menu
+(use the existing instance / the next port).
+
+## 🆕 First-Time Setup (the web app path)
+
+Run it once, then the quick reference above is your whole world:
+
+```bash
+# 1. get the latest release (or clone the repo) and extract it
+#    https://github.com/free5ty1e/BeatSaberPcCustomSongToPs4InstallConverter/releases/latest
+
+# 2. install the Python dependencies
+pip install -r requirements.txt -r beat_saber_deluxe/requirements-test.txt
+
+# 3. launch the web app
+python3 beat_saber_deluxe/webapp/server.py
+```
+
+The **Setup Wizard** walks the rest: your PS4's IP + the FTP connection test,
+then the game-data decision — **a decrypted dump is NO LONGER REQUIRED**: the
+plugin's in-console extractor retrieves exactly the files the pipeline needs
+during a normal boot (the Dump Guide tab walks it). After the wizard: the
+**Song Picker** → search BeatSaver → **Deploy**. Full details:
+[Web App (deploy without the CLI)](#31b-web-app--deploy-without-the-cli-m9)
+and [Prerequisites](#prerequisites) below.
 
 ## 🚀 New Here? Start with the Web App
 
