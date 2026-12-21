@@ -397,3 +397,30 @@ Archived logs: `experiment_log_archive/` (the previous feature ended at Exp
   rows scrubbed → rebuilt) restored the full consistency (6,422,555/crc 3,691,215,397 +
   22,299,663/crc 2,816,563,576 — the files match the rows exactly), deployed, --verify-ps4
   PASSED. Suite: 1091 passed / 3 skipped; ruff clean.
+
+### Experiment 304: the LIGHTSHOW MODE shipped — the six lighting controls + the auto beat-matched generation (pipeline v0.5371, webapp 0.6.25) (2026-11-14)
+- **THE DISCOVERY:** the converter NEVER wrote the lightshows — every grep in the
+  pipeline is a skip. The template bundles' stock lightshows (the ORIGINAL song's
+  lighting design, the 4.0.0 native indexed schema: basicEvents [{b, i}] +
+  basicEventsData [{t, i, f}]) were preserved silently — every custom song played
+  with the original song's light events firing at the original song's timing (the
+  "dim / oddly-lit environment" reports + the user's "partial lighting" clue).
+  The env hooks' zero-call mystery is subsumed: the env always resolved (the
+  pack's scene); the LIGHTING was the variable.
+- **`--lightshow-mode` (the config: lightshow.mode), six modes:**
+  stock (the default, unchanged) / force-off (the dark) / force-on (the steady
+  all-on) / auto (the beat-matched generation: the PCM decode via fsb5 → the
+  per-beat RMS → the energy-modulated events: the loud beats flash with the
+  multi-group accents, the quiet sections glow dim — the user's "song amplitude"
+  idea) / follow-on + follow-off (the map's OWN lighting events (the V4-merged
+  source files carry them inline) converted to the native indexed stream with
+  the lights-on/off fallback).
+- The application: the lightshow TextAssets' content replaced IN PLACE (the
+  save_typetree pattern; the PPtr wiring untouched), the event boxes cleared per
+  mode. 15 new tests. **The webapp 0.6.25: the Deploy tab's Light show radio
+  group** with the plain-language labels + the environment-vs-lighting
+  independence footnote; the selection rides --lightshow-mode through the argv.
+- Suite: 1106 passed / 3 skipped; ruff clean. The versions: v0.8059 / 0.5371 / 0.6.25.
+- The VS Code tasks: Pi Install / Pi Upgrade-and-Launch / Pi Persist / Web App
+  Install-and-Run. The README restructured (the web-app quick refs at the top,
+  the CLI below, the banner de-staled).

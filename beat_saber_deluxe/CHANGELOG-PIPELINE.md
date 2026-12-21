@@ -1,5 +1,31 @@
 # Pipeline Changelog
 
+## v0.5371 (2026-11-14)
+### Added — M14: the lightshow mode (the four lighting controls + the auto beat-matched generation)
+- **THE DISCOVERY (Exp 303): the converter never wrote the lightshows** — the
+  template bundles' stock lightshows (the ORIGINAL song's lighting design) were
+  preserved silently, so every custom song played with the original song's
+  light events firing at the original song's timing (the "dim / oddly-lit
+  environment" reports). The environment (the 3D scene) always resolved from
+  the target slot's pack; the LIGHTING was the variable all along.
+- **`--lightshow-mode` (the config: `lightshow.mode`)** with six modes:
+  - **stock** (the default) — the template's own lightshows, unchanged
+  - **force-off** — no lighting (the environment stays dark)
+  - **force-on** — a steady all-lights-on pattern
+  - **auto** — a beat-matched light show GENERATED from the song's actual audio
+    energy (the PCM decode via fsb5 → the per-beat RMS → the energy-modulated
+    events: the loud beats flash with the multi-group accents, the quiet
+    sections glow dim — the user's "song amplitude" idea)
+  - **follow-on / follow-off** — the custom map's own lighting events (the
+    source files carry them inline in the V4-merged layout) converted to the
+    native indexed stream, with the lights-on/off fallback for the gaps
+- The application: the lightshow TextAssets' content replaced IN PLACE
+  (the save_typetree pattern — the wiring untouched), the event boxes and the
+  fx arrays cleared per mode. 15 new tests (the generation, the follow
+  conversion, the energy analysis, the bundle application with a mocked cab).
+- The webapp 0.6.25: the Deploy tab's **Light show radio group** with the
+  plain-language labels + the environment-vs-lighting independence footnote.
+
 ## v0.5370 (2026-11-13)
 ### Fixed — Exp 302: the silent previews-loss bug (the validation's extraction-scoped deploys stripped the baked previews)
 - **THE BUG:** `_get_pack_modes_entries` silently fell back to the modes-only

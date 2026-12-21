@@ -697,6 +697,7 @@ function currentOpts() {
     skip_plugin: $("opt-skip-plugin").checked,
     song_name: $("opt-songname").value.trim(),
     artist: $("opt-artist").value.trim(),
+    lightshow_mode: (document.querySelector('input[name="opt-lightshow"]:checked') || {}).value || "stock",
   };
 }
 
@@ -1995,6 +1996,8 @@ document.addEventListener("DOMContentLoaded", () => {
   $("deploy-pack").addEventListener("change", () => {});
   ["opt-audio", "opt-v3", "opt-skip-plugin", "opt-pad", "opt-songname", "opt-artist"]
     .forEach(id => $(id).addEventListener("change", updateDeployPreview));
+  document.querySelectorAll('input[name="opt-lightshow"]')
+    .forEach(r => r.addEventListener("change", updateDeployPreview));
   $("opt-songname").addEventListener("input", updateDeployPreview);
   $("opt-artist").addEventListener("input", updateDeployPreview);
   $("btn-deploy").addEventListener("click", deploy);

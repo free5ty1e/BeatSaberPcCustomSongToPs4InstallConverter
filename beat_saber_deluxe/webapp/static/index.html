@@ -251,6 +251,28 @@
           <input id="opt-artist" type="text" placeholder="(from BeatSaver/Info.dat)">
         </label>
       </div>
+      <label style="display:block;margin-top:.6em">Light show (what plays as the song's lighting)
+        <div class="grid2" id="opt-lightshow-group" style="margin-top:.4em">
+          <label class="chk"><input type="radio" name="opt-lightshow" value="stock" checked>
+            <b>Stock lighting</b> <span class="muted">— the original song's light show plays over your custom audio (default)</span></label>
+          <label class="chk"><input type="radio" name="opt-lightshow" value="auto">
+            <b>Auto: beat-matched</b> <span class="muted">— generated from your song's actual energy: loud beats flash bright, quiet sections glow dim</span></label>
+          <label class="chk"><input type="radio" name="opt-lightshow" value="follow-on">
+            <b>Map's lighting + lights-on fallback</b> <span class="muted">— the map's own lighting where the mapper made one; the rest lights up automatically</span></label>
+          <label class="chk"><input type="radio" name="opt-lightshow" value="follow-off">
+            <b>Map's lighting + dark fallback</b> <span class="muted">— the map's lighting where present; the rest stays dark</span></label>
+          <label class="chk"><input type="radio" name="opt-lightshow" value="force-on">
+            <b>Force lights ON</b> <span class="muted">— a steady all-lights-on pattern, ignoring the map</span></label>
+          <label class="chk"><input type="radio" name="opt-lightshow" value="force-off">
+            <b>Force lights OFF</b> <span class="muted">— no lighting at all; the environment stays dark</span></label>
+        </div>
+        <span class="muted" style="display:block;margin-top:.4em">
+          ℹ️ The <b>environment</b> (the 3D scene) and the <b>light show</b> are independent: the scene comes
+          from the target slot's music pack, the lighting from this choice. Custom maps carry their own
+          lighting only if the mapper built one; otherwise the default keeps the original song's light show
+          (its events fire at the <i>original</i> song's timing — a custom song may look dim or oddly timed,
+          which is exactly what the other modes fix). Auto works on any song.</span>
+      </label>
       <div id="deploy-command" class="command muted"></div>
     </div>
 

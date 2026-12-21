@@ -878,6 +878,7 @@ def jobs_deploy(body: dict):
         song_name=str(body.get("song_name", "")).strip(),
         artist=str(body.get("artist", "")).strip(),
         enable_modes=str(body.get("enable_modes", "")).strip(),
+        lightshow_mode=str(body.get("lightshow_mode", "stock")).strip() or "stock",
     )
     try:
         argv = opts.build_argv()

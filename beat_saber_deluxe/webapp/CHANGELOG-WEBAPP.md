@@ -5,6 +5,13 @@ It never re-implements conversion, deploy, or validation logic — every deploy 
 subprocess argv call to the pipeline (plan:
 `.agent/plans/web-app-song-conversion-pipeline-interface.md`).
 
+## 0.6.25 (2026-11-14)
+### Added — M14: the Deploy tab's Light show radio group
+- Six self-explanatory modes (Stock / Auto beat-matched / Map's lighting with
+  the lights-on or dark fallback / Force ON / Force OFF) with the
+  environment-vs-lighting independence footnote; the selection rides
+  `--lightshow-mode` through the pipeline's argv.
+
 ## 0.6.24 (2026-11-14)
 ### Added — M14: the YouTube audio fetch (the LMFAO-playlist flow)
 - **Fetch audio from YouTube → Beat Sage → deploy, all from the Beat Sage

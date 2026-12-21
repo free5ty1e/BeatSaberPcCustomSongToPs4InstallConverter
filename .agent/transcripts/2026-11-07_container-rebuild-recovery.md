@@ -354,3 +354,26 @@ staged but never committed or summarized).
   + the slot plan).
 - The billie previews manifest repair (the stale row → the clean rebuild → the consistency
   restored + deployed). Suite 1091/3; ruff clean.
+
+## Cycle 16 — Exp 304: the LIGHTSHOW MODE shipped (v0.5371 / 0.6.25)
+
+- The user's requests: the self-explanatory UI (the footnotes), the beat-matched
+  auto-generation, the tasks.json items, the README quick refs.
+- THE DISCOVERY: the converter never wrote the lightshows (all the greps are
+  skips) — the stock lightshows (the original song's lighting, the 4.0.0 native
+  indexed schema) preserved silently. The env mystery subsumed: the LIGHTING was
+  the variable.
+- The feature: --lightshow-mode (six modes incl. auto — the PCM decode via fsb5
+  → the per-beat RMS → the energy-modulated native-indexed events), the
+  in-place TextAsset replacement (the save_typetree pattern), the flag + the
+  config + the webapp radio (the self-explanatory labels + the
+  environment-vs-lighting footnote), 15 tests. The webapp radio wired through
+  currentOpts + the preview.
+- The tasks.json: Pi Install / Pi Upgrade-and-Launch / Pi Persist / Web App
+  Install-and-Run. The README: the quick refs at the top (the existing users →
+  the first-timers → the CLI below), the banner de-staled.
+- The LLMF work continued: the YouTube sources doc created + linked from the BTS
+  doc; the BTS pack: the duplicates cleared (Dionysus/Dope — the user's
+  no-repeats rule); the LMFAO playlist = 3 songs + 9 stock, the slots await the
+  Beat Sage songs.
+- The suite: 1106 passed / 3 skipped; ruff clean. The versions: v0.8059 / 0.5371 / 0.6.25.

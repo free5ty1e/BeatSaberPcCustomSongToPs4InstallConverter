@@ -13,7 +13,9 @@ import base64
 import json
 import os
 import struct
+from pathlib import Path
 
+import full_custom_song_pipeline as f
 import pytest
 from build_pack_mode_bundles import (
     CHAR_PATH_IDS,
@@ -28,9 +30,6 @@ from build_pack_mode_bundles import (
     validate_catalog_entries,
     walk_blob,
 )
-from pathlib import Path
-
-import full_custom_song_pipeline as f
 from full_custom_song_pipeline import (
     _ensure_pack_mode_bundles,
     _get_pack_bundle_redirects,

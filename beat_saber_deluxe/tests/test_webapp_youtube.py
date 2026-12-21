@@ -5,8 +5,6 @@ guard on the staged_audio path + the fetched listing). yt-dlp itself is
 network-bound — the tests mock the subprocess (the parser/validators are the
 unit under test).
 """
-import json
-import os
 import sys
 from pathlib import Path
 
