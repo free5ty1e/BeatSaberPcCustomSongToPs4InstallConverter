@@ -237,6 +237,44 @@ def beatsaver_map(map_id: str):
 # the Deploy tab unchanged (--song-dir). The adapter mirrors the pipeline's
 # own contract (adapters/songs.py docstring) — the web app never converts.
 # --------------------------------------------------------------------------
+@app.post("/api/youtube/fetch")
+def youtube_fetch(url: str = Form(""), title: str = Form("")):
+    """M14: fetch a YouTube video's audio as MP3 into the Beat Sage uploads dir
+    (URL → yt-dlp → the MP3 → the Beat Sage form). The fetch is THE one
+    job (the console streams; the cancel kills it). The download is the user's
+    own assertion — YouTube's terms apply to what they fetch; the tool
+    extracts audio for personal play on their own console."""
+    return _youtube_fetch_impl(url, title)
+
+
+def _youtube_fetch_impl(url: str, title: str):
+    fetcher = paths.WEBAPP_DIR / "youtube_fetch.py"
+    if not fetcher.exists():
+        raise HTTPException(500, f"YouTube fetch script missing: {fetcher}")
+    try:
+        job = RUNNER.start_script(
+            str(fetcher), ["--job", json.dumps({"url": url, "title": title})],
+            label=f"YouTube fetch: {title or url[:48]}")
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+    return {"ok": True, "job_id": job.id,
+            "command": f"YouTube audio fetch: {title or url[:48]}"}
+
+
+@app.get("/api/youtube/fetched")
+def youtube_fetched():
+    """List the fetched/uploaded audio files available to the Beat Sage form."""
+    upload_dir = paths.WEBAPP_DIR / "beatsage_uploads"
+    if not upload_dir.is_dir():
+        return {"files": []}
+    files = []
+    for p in sorted(upload_dir.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True):
+        if p.is_file() and p.suffix.lower() in (".mp3", ".wav", ".ogg", ".egg", ".aiff", ".flac"):
+            files.append({"name": p.name, "size": p.stat().st_size,
+                          "mtime": int(p.stat().st_mtime)})
+    return {"files": files[:50]}
+
+
 @app.get("/api/beatsage/guide")
 def beatsage_guide():
     """The Beat Sage section's payload: the Tier-2 guided card (always)
@@ -376,7 +414,8 @@ def songs_staged_remove(sid: str):
 
 
 @app.post("/api/jobs/beatsage")
-def jobs_beatsage(audio: UploadFile = File(...),
+def jobs_beatsage(audio: UploadFile = File(None),
+                  staged_audio: str = Form(""),
                   title: str = Form(""), artist: str = Form(""),
                   difficulties: str = Form(""), modes: str = Form(""),
                   events: str = Form(""), environment: str = Form(""),
@@ -389,10 +428,22 @@ def jobs_beatsage(audio: UploadFile = File(...),
     script re-validates options — but the rights assertion is the user's."""
     upload_dir = paths.WEBAPP_DIR / "beatsage_uploads"
     upload_dir.mkdir(parents=True, exist_ok=True)
-    safe = "".join(c for c in (audio.filename or "audio") if c.isalnum() or c in ".-_")[:80]
-    tmp = upload_dir / f"{int(time.time())}_{safe or 'audio'}"
-    with open(tmp, "wb") as f:
-        f.write(audio.file.read())
+    if staged_audio:
+        # the server-side audio (a previous YouTube fetch or a test song) —
+        # the traversal guard: the basename only, must exist in uploads dir
+        safe_staged = os.path.basename(staged_audio)
+        tmp = upload_dir / safe_staged
+        if not tmp.is_file():
+            raise HTTPException(404, f"staged audio not found: {safe_staged}")
+        log_line = f"Beat Sage: {title or safe_staged}"
+    else:
+        if audio is None or not (audio.filename or "").strip():
+            raise HTTPException(400, "no audio: upload a file or pick a fetched one")
+        safe = "".join(c for c in (audio.filename or "audio") if c.isalnum() or c in ".-_")[:80]
+        tmp = upload_dir / f"{int(time.time())}_{safe or 'audio'}"
+        with open(tmp, "wb") as f:
+            f.write(audio.file.read())
+        log_line = f"Beat Sage: {title or safe}"
     spec = {
         "audio_path": str(tmp),
         "title": title, "artist": artist,
@@ -408,7 +459,7 @@ def jobs_beatsage(audio: UploadFile = File(...),
     try:
         job = RUNNER.start_script(
             str(client), ["--job", json.dumps(spec)],
-            label=f"Beat Sage: {title or safe}")
+            label=log_line)
     except RuntimeError as e:
         raise HTTPException(409, str(e))
     return {"ok": True, "job_id": job.id,
@@ -827,6 +878,7 @@ def jobs_deploy(body: dict):
         song_name=str(body.get("song_name", "")).strip(),
         artist=str(body.get("artist", "")).strip(),
         enable_modes=str(body.get("enable_modes", "")).strip(),
+        lightshow_mode=str(body.get("lightshow_mode", "stock")).strip() or "stock",
     )
     try:
         argv = opts.build_argv()

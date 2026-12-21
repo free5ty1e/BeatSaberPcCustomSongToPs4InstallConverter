@@ -143,3 +143,284 @@ Archived logs: `experiment_log_archive/` (the previous feature ended at Exp
   song — the CI plugin re-uploaded during validation); the final (non-alpha) tag → then the
   validator's default-TAG literal + doc examples get bumped (release-day checklist item 2);
   PR #11 description update + merge; Pages badge updates post-merge.
+
+### Experiment 296: the final-tag validation — a transient FTP blip caused real damage; console REPAIRED; validator hardened ×3 (2026-11-12)
+- **The incident:** validating `v0.8055-pipeline-0.5369-webapp-0.6.22` run 1 hit a TRANSIENT
+  FTP outage on the console (first ~5 min): both state pulls failed, and the run CONTINUED on
+  empty local state — its deploys then pushed near-empty song_metadata.json (53 names → 1)
+  and a TRUNCATED catalog (795,783 vs 795,791 B) → billieeilish CRC mismatch = **the live
+  CE-34878-0 crash signature**. The Exp-237 hazard, re-armed by a network blip.
+- **The repair (all verified):** `--deploy-pack-modes --pack-modes-packs billieeilish`
+  (rebuilds the bundle + merged catalog) → the Oxytocin `--deploy-full` re-deploy (bundle +
+  metadata) → explicit metadata push of the repo's known-good 53-name file (the pipeline's
+  own verify does NOT check name counts — the Exp-237 asymmetry) → `--verify-ps4` PASSED.
+  Console state after repair: 60 redirects / 53 songs / 6 packs / 53 names / 8 artists.
+- **The hardening (structurally prevents a repeat):** (1) the validator now ABORTS when a
+  state pull fails (never continue on empty state); (2) the auto-restore refuses to push
+  from missing/empty backups; (3) step 6.7 (the one BeatSaver-dependent build-only check)
+  retries once — the SAME run's only other FAIL was that check flaking on the BeatSaver
+  download, and it PASSES standalone on the same zip minutes later (manual repro: build
+  36,709,011 B, 5/5 beatmaps, override in the blob).
+- **Run 2 (hardened) on the final tag: 44 PASS / 1 FAIL** — the 1 FAIL is the proven-transient
+  6.7 flake; state integrity held at 53 names THROUGHOUT (the hardening works). Run 3 for the
+  clean 45/45 record awaits the PS4 (morning).
+- The final zip carries all earlier validator fixes (curl fallback, mktemp -u, loadout
+  fresh-pull); the default-TAG literal bump + doc examples ride the next commit (post-tag
+  cut — noted in CI_RELEASE checklist terms).
+
+### Experiment 297: M14 offline research — the THREE environment-binding layers measured (2026-11-12, no PS4 needed)
+- **Layer 1 — BeatmapLevelSO strings:** the per-song slot SO blob (pack bundle) carries
+  `_environmentName` + `_allDirectionsEnvironmentName` as LENGTH-PREFIXED ASCII strings
+  BEFORE the preview-sets region. Measured on three packs (billieeilish/lizzo/rollingstones):
+  `BillieEnvironment`@220 / `LizzoEnvironment`@180 / `TheRollingStonesEnvironment`@172 —
+  every DLC pack has its OWN env — and `_allDirectionsEnvironmentName` = 
+  `GlassDesertEnvironment` in ALL THREE (the shared 360° env).
+- **Hypothesis (b) ELIMINATED:** the patched slot SO (484B → 1,072B after mode patches)
+  preserves BOTH env strings at the SAME offsets — the pack-mode patch is innocent at
+  layer 1. The env strings are patchable with the existing raw-CAB machinery.
+- **Layer 2 — the idx:** `BeatmapLevelSO.PreviewDifficultyBeatmap._environmentNameIdx`
+  (int @ 0x14; `_beatmapColorSchemeIdx` @ 0x18) — EACH per-difficulty preview entry binds
+  its env by INDEX into the game's env table. The mode patcher rewrites these structures —
+  THE prime suspect for the blank-env mystery (idx audit stock-vs-patched per mode pending).
+- **Layer 3 — the registry:** `EnvironmentInfoSO` (`_environmentName` @ 0x18,
+  `_serializedName` @ 0x30, tags, type) — the table the idx values resolve against.
+- KB page written: `environment-binding-layers` (the layouts, offsets, consequences).
+- NEXT (needs PS4): E1/E2/E4 in-VR + the idx audit stock-vs-patched per mode; find the
+  env-name→idx table (EnvironmentInfoSO objects in sharedassets/catalog).
+
+### Exp 296 (completion): THE FINAL RELEASE FULLY VALIDATED — 45/45 PASS (2026-11-13)
+- Run 3 (detached, hardened script): **45 PASS / 0 FAIL, exit 0 — "RELEASE VALIDATED — live
+  state unchanged"** for `v0.8055-pipeline-0.5369-webapp-0.6.22`. All checks green including
+  the live-truth loadout and the previously-flaky blob-override check. Final state: 6 packs /
+  53 songs / 53 names == pre-validation. (A mid-morning tool-call hiccup killed run attempt 2
+  after the surgical clear but before its restore — Oxytocin was restored manually via
+  --deploy-full --skip-plugin-deployment + --verify-ps4 PASSED; the repo checkout's `make`
+  plugin build is broken post-rebuild — the bundled-CI fallback path is what works from
+  extractions; a toolchain restore item for the devcontainer.)
+- **M15 IS DONE. The release is validated and shippable.** M14 hardware queue follows.
+
+### Experiment 298: M14 offline research complete — every data layer exonerated; the blank-env cause is runtime-side (2026-11-13)
+- **Layer-2 idx audit:** stock AND patched slot SO blobs carry `envIdx=0` for every
+  difficulty (Standard-only ×5 stock; 4 modes ×5 patched) — the mode patch preserves idx
+  exactly. Two hypotheses eliminated in one audit.
+- **The per-song bundle:** `BeatmapLevelDataSO` (the bundle's single MonoBehaviour) has NO
+  env fields in its schema — our builder cannot have dropped what the class doesn't have.
+  No env-name strings exist anywhere in the deployed bundle.
+- **Verdict:** all shipped bytes are env-correct; the blank-vs-working custom split is a
+  RUNTIME resolution behavior. E1/E2/E4 (in-VR) + bs_log evidence pin it. The `--environment`
+  implementation rides layer 1 (the pack SO string) via the existing raw-CAB patch machinery.
+- KB `environment-binding-layers` updated with the addendum.
+
+### Experiment 299: the E-series field census — every shipped byte exonerated; the env decision is runtime-side (2026-11-13)
+- **The user's census:** env SHOWS = billieeilish ATTITUDE/Baddie/Cosmic + lizzo The Middle +
+  ALL 5 BTS customs; BLANK = ALL 11 RS customs + the other billie/lizzo customs.
+- **Six byte-level comparisons (showing vs blank, deployed previews-variant + PS4-pulled
+  bundles):** pack SO env strings identical; preview-set envIdx=0 everywhere; preview AudioClip
+  PPtrs all resolve; BeatmapLevelDataSO structurally identical (same template hash); beatmap/
+  lightshow schemas + counts identical; bs_log opens identical per browse (both packs' env
+  assets AND scenes bundles load fine — RS env loads yet renders blank).
+- **The map's own Info.dat env does not predict the split** (SHOWS={Nice,ABSENT,ABSENT} vs
+  blank={Panic,Panic,BigMirror,BigMirror,ABSENT×3}) — the user's "we ignore the map's env"
+  hypothesis is directionally right (we DO drop Info.dat entirely) but the shipped-data
+  differences are nil, so the blank/showing decision is inside the game's runtime resolution.
+- **THE NEXT STEP (diagnostic + likely the implementation): hook
+  `BeatmapLevelSO.get_environmentName` (RVA 0x962230) in the plugin** — the M11 IL2CPP
+  machinery — and log the game's env resolution per song while browsing a showing vs a blank
+  song. The same hook doubles as the per-song env OVERRIDE (runtime, no bundle patching).
+
+### Experiment 300: the M14 env hook SHIPPED — plugin v0.8056 deployed, awaiting the in-VR session (2026-11-13)
+- **The hook:** `BeatmapLevelSO.get_environmentName` (RVA 0x962230) Detoured in the plugin
+  (the M5/M11 IL2CPP machinery). Returns EnvironmentName BY VALUE (a struct wrapping one
+  string pointer → RAX). Logs `[ENV] get_environmentName: song='<songName from this+0x28>'
+  -> '<env>'`, throttled to (song, env) changes with a 400-line cap. Read-only at this
+  stage; the same hook is the future per-song override point.
+- **`enable_environment_control` flag** (defaults ON — read-only logging; the override stage
+  gets its own gate/decision). All THREE sync points updated: plugin load_features + absent
+  defaults, pipeline DEFAULT_FEATURES, webapp KNOWN_FLAGS/DEFAULTS_TRUE. Boot toast N/7;
+  the `features:` line gains `environment_control=`.
+- **THE TOOLCHAIN RESTORED (the devcontainer-rebuild lesson, now persisted):** clang/lld +
+  the OpenOrbis SDK (install_openorbis_complete.sh) + the GoldHEN SDK copied INTO the
+  toolchain (include/GoldHEN/*.h, lib/libGoldHEN_Hook.a + crtprx.o) — all wired into both
+  postCreateCommands. The repo `make` works again (the Oxytocin-restore failure explained).
+- **Versions:** plugin v0.8056 (CHANGELOG-PLUGIN), webapp 0.6.23 (KNOWN_FLAGS + TOAST_VERSION
+  + index.html count; CHANGELOG-WEBAPP), pipeline unchanged (DEFAULT_FEATURES is data).
+  7 version/flag-pin tests updated. Suite: 1076 passed / 3 skipped; ruff clean.
+- **DEPLOYED:** v0.8056 uploaded + plugins.ini verified; the PS4 log CLEARED for the
+  diagnostic session.
+- **NEXT (the user's in-VR session):** boot Beat Saber (toast reads 7/7), browse ATTITUDE
+  (billieeilish, SHOWS), then Mirror/AllTheGoodGirls (blank), optionally an RS song + a BTS
+  song; then the log pull reveals the game's per-song env resolution and pinpoints the
+  divergence.
+
+### Experiment 301: the getter NEVER fires — stage 2 hooks the REAL resolver (plugin v0.8057 deployed) (2026-11-13)
+- **The user's insight (correct):** the env displays at GAMEPLAY, not in the menu. Two
+  sessions (browse + the four-song gameplay test) produced ZERO get_environmentName calls —
+  the game never consults that getter. The env field is read directly or resolved elsewhere.
+- **The REAL resolution point found in dump.cs: `EnvironmentsListModel` (621250)** —
+  `_envInfoMap` (serialized name → EnvironmentInfoSO, built by CreateFromAddressables) with
+  `GetEnvironmentInfoBySerializedName` (RVA 0x963990) + `GetEnvironmentInfoBySerializedNameSafe`
+  (RVA 0x963A20). EVERY env consumer must pass through this map. A NULL from the Safe variant
+  = lookup miss = the prime blank-env suspect.
+- **v0.8057 deployed:** both resolver hooks added (gated by enable_environment_control),
+  logging `[ENVRES] <fn>('<name>') -> SO serial='...' | NULL` (change-throttled, capped).
+  Also found: the game's NATIVE override concept (`usingOverrideEnvironment` +
+  `GetOverrideEnvironmentInfoForType`) — the future implementation lever.
+- **AWAITING:** the user's gameplay session (ATTITUDE + Mirror + RS + BTS), then the
+  [ENVRES] analysis: WHICH names the game looks up per song and which lookups MISS.
+
+### Experiment 302: the previews REGRESSION root-caused + fixed (pipeline v0.5370) — the user's stock-preview report (2026-11-13)
+- **The user's report:** the menu previews play the ORIGINAL song audio again (M10's custom
+  previews regressed).
+- **THE ROOT CAUSE (confirmed from the deploy logs + the caches):** the validation's
+  extraction-scoped deploys (run 2 Nov-11 + run 3 Nov-13, §6.6) rebuilt the pack bundles
+  WITHOUT preview bakes — the extraction's `custom_songs/` had no audio for 52 of 53 songs →
+  empty preview maps → no previews variants → the entries silently fell back to MODES-ONLY →
+  deployed (modes names) + the redirects rewritten to the modes names + the catalog
+  regenerated consistently (why verify stayed green — the CRC guard checked the ENTRIES'
+  name, never the redirect target). britney/bts/camellia/lizzo lost their baked previews;
+  billieeilish kept them (the only previews variant in the extraction's cache).
+- **THE FIXES (pipeline v0.5370):** (1) `_get_pack_modes_entries` keeps the previews name
+  when the LIVE redirect names a previews variant even if the local file is missing — the
+  deploy fails LOUDLY instead of silently regressing (4 unit tests); (2)
+  `_ensure_previews_variants` warns loudly when a pack's preview map is empty while the live
+  redirect serves previews; (3) the post-deploy CRC guard now validates the file at the
+  REDIRECT target (the game's actual load path) + fails on the entries-vs-redirect skew.
+  `_live_redirect_value` routes through `_get_redirect_config_path` (the monkeypatch seam —
+  the chained-deploy tests stay hermetic). Suite: 1080 passed / 3 skipped; ruff clean.
+- **THE REPAIR (when the PS4 wakes):** `--deploy-pack-modes --pack-modes-packs
+  britneyspears,bts,camellia,lizzo` from the repo checkout (fresh previews variants built
+  14:31-33 are in the repo cache) + check the RS pack's previews file state (the RS previews
+  variant is missing from the repo cache — investigate why the preview round skipped it).
+
+### Experiment 302 (completion): the previews REPAIR deployed — 6/6 packs on the previews variants (2026-11-13)
+- **The PS4's live redirects (pulled fresh) confirmed the diagnosis exactly:**
+  billieeilish → previews variant; britneyspears/bts/camellia/lizzo/therollingstones →
+  MODES-ONLY (the validation deploys HAD rewritten the redirects — my earlier "previews
+  values" reads were stale mirrors).
+- **The repair:** `--deploy-pack-modes --pack-modes-packs
+  britneyspears,bts,camellia,lizzo,therollingstones` from the repo checkout — the previews
+  dirty-check found all six variants fresh (the RS previews variant EXISTS in the repo
+  cache — my earlier listing was truncated), all six uploaded + catalog + redirects.
+- **A straggler caught + fixed:** Oxytocin_v3.bundle differed by 4 bytes (local vs PS4 —
+  an upload truncation from the FTP-flakiness window); re-deployed via
+  --deploy-full --skip-plugin-deployment → Post-deploy validation PASSED.
+- **FINAL STATE:** 6/6 packs on the previews variants, --verify-ps4 PASSED. The menu
+  previews should play the CUSTOM songs' audio again across every pack.
+- NEXT: the user tests the previews + the pending stage-2 env session (v0.8057, the
+  [ENVRES] gameplay session).
+
+### Experiment 302 (the crash): the first v0.8057 launch crashed — MY HOOK's unprotected deref; v0.8058 fixes it (2026-11-14)
+- **The user's crash report** (right after the previews repair + the pending v0.8057 boot):
+  the crash log (bs_log_v0.8057_previews-crash_2026-11-14.txt, archived) shows the pack scan
+  COMPLETING (all six previews bundles + the stock packs loaded — THE PREVIEWS REPAIR WAS
+  INNOCENT) and the game dying at the song-list build — the first-ever firing of the v0.8057
+  envres hooks (the earlier "v0.8057" sessions were v0.8056; v0.8057 had never survived a
+  launch).
+- **ROOT CAUSE:** `log_envres` dereferenced `result + 0x30` (the resolved SO's serial name)
+  OUTSIDE the plugin's SIGSEGV-protected extractor — a non-EnvironmentInfoSO result = crash.
+- **THE FIX (v0.8058):** the hook logs the requested name + NULL/SO only — no result
+  dereference. The lesson is inlined at the hook: never deref returned IL2CPP objects
+  outside the protected extractor. Deployed; the log cleared.
+- **The previews state STAYS** (the six previews variants — the scan loaded them cleanly).
+  The rollback during the diagnosis (the extraction's 45/45 files) was superseded by the
+  diagnosis; the current state = the previews repair + v0.8058.
+
+### Experiment 303: the WRONG class hooked — the REAL env surfaces found; v0.8059 + the previews repair re-applied (2026-11-14)
+- **The v0.8058 session: ZERO [ENVRES] calls again** — even during the 4-song gameplay. BOTH
+  stage-1/2 hook targets are bypassed. The dump re-read revealed the error: **RVA 0x962230 is
+  `EnvironmentInfoSO.get_environmentName`** (the env REGISTRY's own getter — not the level
+  path!). The REAL surfaces:
+  - `BeatmapLevelSO.get_environmentName` @ **0x988E30** (returns EnvironmentName)
+  - **`BeatmapLevel.GetEnvironmentName(BeatmapCharacteristicSO*, BeatmapDifficulty)` @
+    0x97E560** — the runtime PER-MODE+DIFFICULTY resolver: THE per-song env selection point
+    (levelID @ this+0x18) — and the future M14 override point
+  - `StandardLevelInfoSaveData.get_environmentName` @ 0x9D1650 — the Info.dat parsing path
+    (custom songs never reach it — we ship no Info.dat — THE USER'S HYPOTHESIS CONFIRMED AT
+    THE CODE LEVEL)
+- **v0.8059 deployed:** the three correct hooks (all derefs SIGSEGV-protected — the Exp-302
+  lesson) + the previews repair RE-APPLIED (the crash-rollback had silently reverted it —
+  the user's "still stock previews" was the rollback state, not a repair failure): 6/6 packs
+  on the previews variants, --verify-ps4 PASSED.
+- **The previews story resolved:** the crash boot's scan loaded the previews bundles cleanly
+  (they were innocent); the rollback undid the repair; v0.8058 fixed the hook; this repair
+  restored the bakes.
+- NEXT: the user's session (the previews + the env) → the [ENVLVL] lines reveal the
+  per-mode/difficulty env resolution → the M14 override rides `BeatmapLevel.GetEnvironmentName`.
+
+### Experiment 303 (continued): the LMFAO playlist LIVE on the BTS pack + the billie manifest repair (2026-11-14)
+- **The user's request:** the BTS example script/doc's custom songs → the most popular
+  LMFAO songs (except Party Rock Anthem — already in the stock Interscope pack, found via
+  the song-IDs database: `PartyRockAnthem` in `interscope`).
+- **The BeatSaver reality:** 3 distinct LMFAO songs / 5 maps exist (Sorry For Party Rocking
+  5aca 0.944; Sexy And I Know It 41d8a 0.963 / 1abc2 0.918 / 1059 0.702; Shots 12155 0.453).
+  All 5 validated (the Ogg audio + the downloads). The Expert/E+-era charts → the descent
+  engine generates the lowers (the M15 feature doing its job).
+- **The script + doc rewritten** (the 5 LMFAO commands with --song-name/--artist, the
+  alternate charts labeled, the 7 remaining slots documented as stock); the comment hints in
+  the Britney format (`# Song N: <stock> → <label> (<artist>)`) — the batch parser now
+  yields all 5 entries with the correct labels (the web UI's predefined batch ✓).
+- **The 5 deploys: ALL PASSED** (sox was missing — a container-rebuild casualty — installed
+  + persisted in postCreateCommand). The BTS pack final state: 5 LMFAO songs + 7 stock
+  (BoyWithLuv's NES test song cleared — it survives in lizzo).
+- **A straggler caught by the new warning:** the billieeilish previews manifest row had the
+  MODES bundle's CRC under the previews name (the scoped-rebuild recording bug's fingerprint
+  — the Oxytocin-scoped rebuild updated the file but not the row; a follow-up fix). The
+  forced rebuild restored the full 9-slot bake (22.3MB, crc=2816563576 — deterministic, the
+  same as the 45/45-era build) + the row re-recorded + deployed. The CRC trio tests: 20
+  passed. Suite: 1080 passed / 3 skipped; ruff clean.
+
+### Experiment 303 (continued): the YouTube integration BUILT; the env hooks parked (zero calls ×3); the billie manifest repair (2026-11-14)
+- **The env hooks: DEFINITIVELY DEAD.** v0.8059's correct-RVA hooks (BeatmapLevelSO
+  .get_environmentName 0x988E30, BeatmapLevel.GetEnvironmentName 0x97E560, the InfoSaveData
+  0x9D1650) + the stage-1/2 hooks: ZERO calls across FOUR play sessions. The game reads the
+  env fields DIRECTLY (no getters in the resolution path) — the hook-based env-name control
+  is unworkable without binary patches. PARKED. The pivot: the user's LIGHTSHOW theory (the
+  env loads; the LIGHTING varies — the partial-lighting observation) — the lightshow
+  experiments are the mainline. The KB records the conclusion.
+- **The lightshow audit finding:** every converted song's lightshow is emitted in the
+  **4.0.0 schema** (the V4 event-box dialect) while the beatmaps are **3.3.0** (V3) — the
+  PS4 build's parser behavior for a 4.0.0 lightshow is the open question (the experiment
+  V1: the schema downgrade). The lightshow wiring is complete (every difficulty references
+  one — the Easy lightshow shared; the chiptunes carry a Common lightshow).
+- **The BTS slots: the duplicates REMOVED** (the user's no-repeats rule): Dionysus + Dope
+  cleared (the alt Sexy charts). The BTS pack: Sorry For Party Rocking + Sexy And I Know It
+  (the best chart) + Shots + 9 stock. The empty slots await the Beat Sage songs.
+- **The YouTube integration BUILT (webapp 0.6.24):** the Beat Sage card gains "Fetch audio
+  from YouTube" (the URL → yt-dlp → the MP3 → the fetched dropdown → the Beat Sage form's
+  staged-audio mode — no re-upload). The URL validation (the YouTube hosts only), the
+  filename sanitization, the 15-min timeout, the traversal guard on staged_audio, the
+  single-job doctrine, the personal-use disclosure. 11 new tests. The YouTube sources doc:
+  docs/example-scripts/lmfao_youtube_sources.md (the songs table with the search links + the
+  slot plan).
+- **The billie previews manifest repair:** the manifest row had the MODES crc under the
+  previews name (the stale-row inconsistency); the clean rebuild (the modes + previews + the
+  rows scrubbed → rebuilt) restored the full consistency (6,422,555/crc 3,691,215,397 +
+  22,299,663/crc 2,816,563,576 — the files match the rows exactly), deployed, --verify-ps4
+  PASSED. Suite: 1091 passed / 3 skipped; ruff clean.
+
+### Experiment 304: the LIGHTSHOW MODE shipped — the six lighting controls + the auto beat-matched generation (pipeline v0.5371, webapp 0.6.25) (2026-11-14)
+- **THE DISCOVERY:** the converter NEVER wrote the lightshows — every grep in the
+  pipeline is a skip. The template bundles' stock lightshows (the ORIGINAL song's
+  lighting design, the 4.0.0 native indexed schema: basicEvents [{b, i}] +
+  basicEventsData [{t, i, f}]) were preserved silently — every custom song played
+  with the original song's light events firing at the original song's timing (the
+  "dim / oddly-lit environment" reports + the user's "partial lighting" clue).
+  The env hooks' zero-call mystery is subsumed: the env always resolved (the
+  pack's scene); the LIGHTING was the variable.
+- **`--lightshow-mode` (the config: lightshow.mode), six modes:**
+  stock (the default, unchanged) / force-off (the dark) / force-on (the steady
+  all-on) / auto (the beat-matched generation: the PCM decode via fsb5 → the
+  per-beat RMS → the energy-modulated events: the loud beats flash with the
+  multi-group accents, the quiet sections glow dim — the user's "song amplitude"
+  idea) / follow-on + follow-off (the map's OWN lighting events (the V4-merged
+  source files carry them inline) converted to the native indexed stream with
+  the lights-on/off fallback).
+- The application: the lightshow TextAssets' content replaced IN PLACE (the
+  save_typetree pattern; the PPtr wiring untouched), the event boxes cleared per
+  mode. 15 new tests. **The webapp 0.6.25: the Deploy tab's Light show radio
+  group** with the plain-language labels + the environment-vs-lighting
+  independence footnote; the selection rides --lightshow-mode through the argv.
+- Suite: 1106 passed / 3 skipped; ruff clean. The versions: v0.8059 / 0.5371 / 0.6.25.
+- The VS Code tasks: Pi Install / Pi Upgrade-and-Launch / Pi Persist / Web App
+  Install-and-Run. The README restructured (the web-app quick refs at the top,
+  the CLI below, the banner de-staled).

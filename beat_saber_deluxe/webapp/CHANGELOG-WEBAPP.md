@@ -5,6 +5,36 @@ It never re-implements conversion, deploy, or validation logic — every deploy 
 subprocess argv call to the pipeline (plan:
 `.agent/plans/web-app-song-conversion-pipeline-interface.md`).
 
+## 0.6.25 (2026-11-14)
+### Added — M14: the Deploy tab's Light show radio group
+- Six self-explanatory modes (Stock / Auto beat-matched / Map's lighting with
+  the lights-on or dark fallback / Force ON / Force OFF) with the
+  environment-vs-lighting independence footnote; the selection rides
+  `--lightshow-mode` through the pipeline's argv.
+
+## 0.6.24 (2026-11-14)
+### Added — M14: the YouTube audio fetch (the LMFAO-playlist flow)
+- **Fetch audio from YouTube → Beat Sage → deploy, all from the Beat Sage
+  card**: paste a watch/shorts/youtu.be URL, hit Fetch — the job runs
+  yt-dlp (the best audio → MP3) into the Beat Sage uploads dir, streams the
+  console live, and refreshes the new "fetched audio" dropdown; the Beat Sage
+  form accepts the fetched file (the staged-audio mode — no re-upload).
+- The URL validation (the YouTube hosts only), the filename sanitization, the
+  15-minute timeout, the single-job doctrine (the cancel kills the whole
+  fetch), and the personal-use disclosure in the UI.
+- The endpoints: POST /api/youtube/fetch, GET /api/youtube/fetched; the Beat
+  Sage job accepts staged_audio (the traversal-guarded server-side file).
+- The BTS example script/doc: the LMFAO playlist (5 maps / 3 songs — the
+  alternate charts labeled; the batch parser yields all 5).
+
+## 0.6.23 (2026-11-13)
+### Added — M14: the `enable_environment_control` flag surface
+- `KNOWN_FLAGS`/`DEFAULTS_TRUE` gain `enable_environment_control` (the M14
+plugin hook flag; defaults ON per the fresh-install directive) — the flag
+renders on the Feature Flags tab and in the PS4 state views.
+- The toast version constant + the index.html fallback count track the plugin
+(v0.8056, 7/7 features ON).
+
 ## 0.6.22 (2026-10-25)
 ### Added — the Test Songs card: preview, download, MP3 (Exp 288)
 - **A dedicated Test Songs card in the Song Picker tab** (between the map-ID

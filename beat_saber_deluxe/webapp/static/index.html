@@ -123,6 +123,9 @@
         <label>Audio file
           <input type="file" id="bsage-audio" accept=".wav,.ogg,.flac,.mp3,.aiff,.egg,audio/*">
         </label>
+        <label>…or a fetched audio file <span class="muted">(from YouTube below)</span>
+          <select id="bsage-staged-audio"><option value="">— none —</option></select>
+        </label>
         <label>Song title
           <input id="bsage-title" type="text" placeholder="(defaults to the file name)">
         </label>
@@ -162,6 +165,12 @@
         <label class="chk"><input type="checkbox" class="bsage-event" value="DotBlocks" checked> DotBlocks</label>
         <label class="chk"><input type="checkbox" class="bsage-event" value="Obstacles" checked> Obstacles</label>
         <span class="muted">(their “Lights” checkbox looks real but their API rejects it — don't pick it on their site either)</span>
+      </div>
+      <div class="row optcheckrow">
+        <span class="muted">Fetch audio from YouTube</span>
+        <input id="ytfetch-url" type="text" placeholder="https://www.youtube.com/watch?v=…" style="flex:1">
+        <button id="btn-ytfetch" class="link local-only">Fetch audio (MP3)</button>
+        <span class="muted">— personal use: YouTube's terms apply to what you fetch; the audio lands above and never leaves this machine except to beatsage.com</span>
       </div>
       <button id="btn-bsage-generate" class="primary local-only">Generate map with Beat Sage</button>
       <span class="muted local-only">— takes a few minutes; the button turns into a live console</span><br>
@@ -242,6 +251,28 @@
           <input id="opt-artist" type="text" placeholder="(from BeatSaver/Info.dat)">
         </label>
       </div>
+      <label style="display:block;margin-top:.6em">Light show (what plays as the song's lighting)
+        <div class="grid2" id="opt-lightshow-group" style="margin-top:.4em">
+          <label class="chk"><input type="radio" name="opt-lightshow" value="stock" checked>
+            <b>Stock lighting</b> <span class="muted">— the original song's light show plays over your custom audio (default)</span></label>
+          <label class="chk"><input type="radio" name="opt-lightshow" value="auto">
+            <b>Auto: beat-matched</b> <span class="muted">— generated from your song's actual energy: loud beats flash bright, quiet sections glow dim</span></label>
+          <label class="chk"><input type="radio" name="opt-lightshow" value="follow-on">
+            <b>Map's lighting + lights-on fallback</b> <span class="muted">— the map's own lighting where the mapper made one; the rest lights up automatically</span></label>
+          <label class="chk"><input type="radio" name="opt-lightshow" value="follow-off">
+            <b>Map's lighting + dark fallback</b> <span class="muted">— the map's lighting where present; the rest stays dark</span></label>
+          <label class="chk"><input type="radio" name="opt-lightshow" value="force-on">
+            <b>Force lights ON</b> <span class="muted">— a steady all-lights-on pattern, ignoring the map</span></label>
+          <label class="chk"><input type="radio" name="opt-lightshow" value="force-off">
+            <b>Force lights OFF</b> <span class="muted">— no lighting at all; the environment stays dark</span></label>
+        </div>
+        <span class="muted" style="display:block;margin-top:.4em">
+          ℹ️ The <b>environment</b> (the 3D scene) and the <b>light show</b> are independent: the scene comes
+          from the target slot's music pack, the lighting from this choice. Custom maps carry their own
+          lighting only if the mapper built one; otherwise the default keeps the original song's light show
+          (its events fire at the <i>original</i> song's timing — a custom song may look dim or oddly timed,
+          which is exactly what the other modes fix). Auto works on any song.</span>
+      </label>
       <div id="deploy-command" class="command muted"></div>
     </div>
 
@@ -401,7 +432,7 @@
         <div class="ps4-toast" id="toast-sim">
           <b id="toast-title">BS Deluxe v0.8047 (ON)</b><br>
           <span class="toast-author">By Chris Primeish</span><br>
-          <span id="toast-count">(6/6 features ON)</span>
+          <span id="toast-count">(7/7 features ON)</span>
         </div>
       </div>
       <p class="muted" id="toast-note">Reference format: the boot toast shows the

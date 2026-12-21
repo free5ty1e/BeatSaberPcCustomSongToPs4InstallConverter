@@ -4,6 +4,66 @@ All notable changes to the GoldHEN plugin (`beat_saber_deluxe.prx`) are document
 
 **Version scheme:** Increment by **0.0001** per experiment (e.g. v0.80 → v0.8001 → v0.8002). This gives ample room to iterate before reaching v1.00.
 
+## [v0.8059] — 2026-11-14
+### Changed — M14 stage 3: the CORRECT env hooks (the stage-1/2 targets never fire)
+- Exp 303: RVA 0x962230 is `EnvironmentInfoSO.get_environmentName` (the env
+  REGISTRY's getter — never called during level resolution; zero calls across
+  three sessions). The REAL surfaces, now hooked (gated by
+  `enable_environment_control`, all derefs SIGSEGV-protected):
+  `BeatmapLevelSO.get_environmentName` (RVA 0x988E30),
+  **`BeatmapLevel.GetEnvironmentName(characteristic, difficulty)` (RVA
+  0x97E560)** — the runtime per-mode+difficulty resolver and the future
+  per-song override point — and `StandardLevelInfoSaveData
+  .get_environmentName` (0x9D1650, the Info.dat path custom songs never reach).
+
+## [v0.8058] — 2026-11-14
+### Fixed — CRASH: the envres hook's unprotected dereference (Exp 302)
+- **The first launch with v0.8057 crashed the game.** The crash log (the
+  plugin's open log) shows the pack scan COMPLETING (all six previews bundles
+  loaded cleanly — the previews repair was innocent) and the game dying at the
+  song-list build — the exact moment the new `EnvironmentsListModel`
+  resolution hooks fire for the first time. ROOT CAUSE: the hook logged the
+  resolved SO's serial name by dereferencing `result + 0x30` OUTSIDE the
+  plugin's SIGSEGV-protected extractor — a non-EnvironmentInfoSO result kills
+  the process.
+- **THE FIX:** the hook no longer dereferences the result at all — it logs the
+  requested name + NULL/SO (the diagnostic payload that matters). The
+  crash-response lesson is inlined at the hook: never dereference returned
+  IL2CPP objects outside the protected extractor.
+
+## [v0.8057] — 2026-11-13
+### Changed — M14 stage 2: the env-name RESOLUTION hooks (the getter never fires)
+- **Exp 300 field result: `BeatmapLevelSO.get_environmentName` is NEVER called** — zero
+  hook fires across two sessions (browse AND gameplay). The game reads the env field
+  directly or resolves elsewhere. The real resolution point is
+  `EnvironmentsListModel` (dump.cs 621250): `_envInfoMap` maps serialized env names to
+  `EnvironmentInfoSO` via `GetEnvironmentInfoBySerializedName` (RVA 0x963990) and the
+  null-tolerant `...Safe` variant (RVA 0x963A20).
+- Both resolvers are now hooked (gated by `enable_environment_control`): each lookup logs
+  `[ENVRES] <fn>('<requested name>') -> SO serial='<resolved>' | NULL` — change-throttled,
+  capped. **A NULL from the Safe variant is the prime blank-env suspect** (the game falls
+  back to an empty presentation when the env name misses the map).
+- Also discovered for the implementation stage: the game has a NATIVE override concept —
+  `StandardLevelScenesTransitionSetupDataSO.usingOverrideEnvironment` +
+  `EnvironmentsOverridesModel.GetOverrideEnvironmentInfoForType` (dump.cs 633509).
+
+## [v0.8056] — 2026-11-13
+### Added — M14: the environment-control hook (Exp 299 diagnostics, stage 1)
+- **`enable_environment_control` feature flag** (defaults ON per the fresh-install
+directive; read-only at this stage). Installs a Detour on
+`BeatmapLevelSO.get_environmentName` (RVA 0x962230) — the game's per-level env
+resolver. The hook logs each (level songName → returned environment) pair,
+throttled to changes with a 400-line cap, so a browse session reveals exactly
+where the game's per-song env resolution diverges between env-showing and
+blank custom songs (the Exp-299 mystery: every shipped byte is identical
+between the two camps).
+- The same hook is the future per-song env OVERRIDE point (write the returned
+`EnvironmentName` instead of logging it) — runtime env control with zero
+bundle patching.
+- Boot toast now counts **N/7 features**; the `features:` boot log line gains
+`environment_control=`. Pipeline `DEFAULT_FEATURES` + webapp `KNOWN_FLAGS`
+gain the flag (the three-sync rule).
+
 ## [v0.8055] — 2026-10-19
 ### Changed — Fresh-install defaults (Exp 281, user directive): ALL feature flags default ON
 - **A fresh install now works out of the box.** When `features.json` is absent (a clean console — after Clear PS4 or a brand-new user), the plugin boots with **every feature ON** (redirects, metadata swaps, mode buttons, previews, the M11 in-game toggle, the M12 game-data extractor) instead of the old all-OFF-absent-kill-switch behavior. The user's words: "These feature flags should all default to ON on a fresh install." The `enable_plugin` kill switch remains the master off. The pipeline's `DEFAULT_FEATURES` and the webapp's `DEFAULTS_TRUE`/`KNOWN_FLAGS` mirror this exactly — the three must stay in sync (the sync rule is now in CLAUDE.md §2).

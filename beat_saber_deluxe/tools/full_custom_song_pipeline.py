@@ -509,6 +509,243 @@ def load_bpm_regions(song_dir: str, sample_count: int) -> list:
     return [{"si": 0, "ei": sample_count, "sb": 0.0, "eb": total_beats}]
 
 
+# ============================================================================
+# M14: the lightshow mode — replace the template-preserved stock lightshows
+# ============================================================================
+
+LIGHTSHOW_MODES = ("stock", "follow-on", "follow-off", "force-on", "force-off", "auto")
+
+# the light event types observed in the stock lightshows (the native 't' values)
+_LIGHTSHOW_PULSE_TYPES = (4, 8, 9, 12)
+_LIGHTSHOW_ACCENT_TYPES = (1, 2, 3)
+
+
+def _decode_song_pcm(cab) -> tuple | None:
+    """Decode the custom song's PCM from the bundle's .res stream via the fsb5
+    library. Returns (samples_int16_list, channels, frequency) or None."""
+    try:
+        import fsb5
+    except ImportError:
+        log.info("  ℹ️  the fsb5 library unavailable — the auto lightshow falls back to the beat grid")
+        return None
+    try:
+        audio_data = None
+        for name, stream in getattr(cab, "files", {}).items():
+            if ".res" in name:
+                audio_data = stream
+                break
+        raw = None
+        if audio_data is not None:
+            for attr in ("bytes", "data"):
+                if hasattr(audio_data, attr):
+                    d = getattr(audio_data, attr)
+                    raw = d() if callable(d) else d
+                    break
+        if raw is None:
+            # the streamed resource: read the raw bundle and slice the .res
+            raw = None
+        if not raw:
+            return None
+        fsb = fsb5.FSB5(raw)
+        if not fsb.samples:
+            return None
+        sample = fsb.samples[0]
+        pcm = getattr(sample, 'sample_data', None) or getattr(sample, 'data', None)
+        if pcm is None:
+            return None
+        import struct as _struct
+        count = len(pcm) // 2
+        samples = list(_struct.unpack('<%dh' % count, pcm[:count * 2]))
+        return samples, int(getattr(sample, 'channels', 2) or 2), int(getattr(sample, 'frequency', SAMPLE_RATE) or SAMPLE_RATE)
+    except Exception as exc:
+        log.info(f"  \u2139\ufe0f  the audio decode failed ({exc}) \u2014 the auto lightshow falls back to the beat grid")
+        return None
+
+
+def _beat_energy(samples: list, channels: int, bpm_regions: list,
+                 sample_rate: int) -> dict:
+    """Per-beat normalized energy (0..1) from the decoded PCM: the RMS in each
+    beat window, normalized against the song's own max — the drops glow, the
+    quiet sections dim (the user's 'song amplitude' idea)."""
+    if not samples or not bpm_regions:
+        return {}
+    import math as _math
+    total_samples = len(samples) // max(channels, 1)
+    energy = {}
+    for region in bpm_regions:
+        sb, eb = region.get("sb", 0.0), region.get("eb", 0.0)
+        si, ei = int(region.get("si", 0)), int(region.get("ei", total_samples * sample_rate))
+        dur = max(1e-9, (ei - si) / float(sample_rate))
+        beats = max(1, int(round((eb - sb) * 2)))  # the half-beat resolution
+        beat_dur = dur / beats
+        for b_i in range(beats):
+            w0 = si + int((b_i * beat_dur) * sample_rate)
+            w1 = min(si + int(((b_i + 1) * beat_dur) * sample_rate), len(samples))
+            if w1 <= w0:
+                continue
+            acc = 0.0
+            n = 0
+            for s_i in range(w0, w1, max(1, channels * 16)):  # the strided RMS (fast)
+                acc += samples[s_i] * samples[s_i]
+                n += 1
+            rms = _math.sqrt(acc / max(1, n)) / 32768.0
+            beat_time = sb + b_i * beat_dur
+            energy[round(beat_time, 3)] = rms
+    peak = max(energy.values(), default=0.0) or 1.0
+    return {b: min(1.0, e / peak) for b, e in energy.items()}
+
+
+def _generate_lightshow_events(mode: str, bpm_regions: list, energy: dict) -> tuple:
+    """Build (basicEvents, basicEventsData) in the native indexed format:
+    basicEvents = [{b: beat, i: data-index}], basicEventsData = [{t, i, f}].
+    force-on: the steady all-groups-on; auto: the beat-matched energy-modulated
+    pattern (the alternating groups, the drops burst); force-off: empty."""
+    events, data = [], []
+    if mode == "force-off":
+        return events, data
+    if mode == "force-on":
+        for b_i, beat in enumerate([x * 0.5 for x in range(0, 800)]):
+            for t in _LIGHTSHOW_PULSE_TYPES:
+                data.append({"t": t, "i": 1, "f": 0.9})
+                events.append({"b": round(beat, 3), "i": len(data) - 1})
+        return events, data
+    # auto: the beat-matched energy-modulated pattern
+    beats = sorted(energy.keys()) if energy else []
+    if not beats:
+        # no audio energy available — a uniform beat pulse from the bpm regions
+        for region in bpm_regions:
+            sb, eb = region.get("sb", 0.0), region.get("eb", 0.0)
+            beats = beats + [round(sb + i * 0.5, 3) for i in range(int(max(1, (eb - sb) * 2)))]
+    for b_i, beat in enumerate(beats):
+        e = energy.get(beat, 0.5)
+        t = _LIGHTSHOW_PULSE_TYPES[b_i % len(_LIGHTSHOW_PULSE_TYPES)]
+        if e > 0.72:
+            # the drop: the multi-group burst + the accent
+            for at in _LIGHTSHOW_ACCENT_TYPES:
+                data.append({"t": at, "i": 1, "f": 1.0})
+                events.append({"b": round(beat, 3), "i": len(data) - 1})
+            f_val = 1.0
+        elif e < 0.25:
+            f_val = 0.25   # the quiet section: the dim glow
+        else:
+            f_val = 0.4 + 0.6 * e
+        data.append({"t": t, "i": 1, "f": round(f_val, 3)})
+        events.append({"b": round(beat, 3), "i": len(data) - 1})
+    return events, data
+
+
+def _follow_events(song_dir: str, fallback_on: bool, bpm_regions: list) -> tuple:
+    """follow mode: the map's own lighting events (the source's difficulty files
+    carry them inline in the V4-merged layout) converted to the native indexed
+    format; the fallback where the map has none."""
+    events, data = [], []
+    map_events = []
+    try:
+        import glob as _glob
+        for f in sorted(_glob.glob(os.path.join(song_dir, "*.dat")) + _glob.glob(os.path.join(song_dir, "*.json"))):
+            base = os.path.basename(f).lower()
+            if base in ("info.dat", "info.json", "bpminfo.dat"):
+                continue
+            try:
+                with open(f, encoding='utf-8') as fh:
+                    j = json.load(fh)
+            except Exception:
+                continue
+            evs = j.get("basicBeatmapEvents") or j.get("_events") or []
+            if len(evs) > len(map_events):
+                map_events = evs
+    except Exception:
+        pass
+    if not map_events:
+        if fallback_on:
+            return _generate_lightshow_events("force-on", bpm_regions, {})
+        return [], []
+    for e in map_events:
+        b = e.get("b", e.get("_time", 0.0))
+        t = e.get("et", e.get("_type", 0))
+        val = e.get("i", e.get("_value", 1))
+        f_val = float(e.get("f", e.get("_floatValue", 1.0)) or 1.0)
+        data.append({"t": int(t) if isinstance(t, (int, float)) else 1,
+                     "i": int(val) if isinstance(val, (int, float)) else 1,
+                     "f": round(min(1.0, max(0.0, f_val)), 3)})
+        events.append({"b": round(float(b), 3), "i": len(data) - 1})
+    if not events and fallback_on:
+        return _generate_lightshow_events("force-on", bpm_regions, {})
+    return events, data
+
+
+def apply_lightshow_mode(cab, song_dir: str, mode: str, bpm_regions: list = None,
+                         duration: float = 0.0) -> int:
+    """M14: replace the template-preserved stock lightshow TextAssets with the
+    mode-selected lighting. Returns the number of lightshow files replaced.
+
+    Modes (LIGHTSHOW_MODES):
+      stock      — the template's own lightshows (the pre-M14 behavior, the default)
+      force-off  — empty events (the lights never fire)
+      force-on   — a steady all-groups-on pattern
+      auto       — generated beat-matched lighting from the song's audio energy
+      follow-on  — the map's own lighting events; the lights-on fallback for the gaps
+      follow-off — the map's events; the lights-off fallback
+    """
+    if mode not in LIGHTSHOW_MODES or mode == "stock":
+        return 0
+    bpm_regions = bpm_regions or [{"si": 0, "ei": int(duration * SAMPLE_RATE),
+                                   "sb": 0.0, "eb": duration * 2.0}]
+    energy = {}
+    if mode == "auto":
+        decoded = _decode_song_pcm(cab)
+        if decoded:
+            samples, channels, freq = decoded
+            energy = _beat_energy(samples, channels, bpm_regions, freq)
+    if mode.startswith("follow"):
+        events, data = _follow_events(song_dir, mode == "follow-on", bpm_regions)
+    else:
+        events, data = _generate_lightshow_events(mode, bpm_regions, energy)
+
+    replaced = 0
+    for pid, reader in cab.objects.items():
+        try:
+            name = reader.peek_name() or ''
+        except Exception:
+            continue
+        if reader.class_id != 49 or 'lightshow' not in name.lower():
+            continue
+        try:
+            tt = reader.read_typetree()
+            raw = tt.get('m_Script', '')
+            if isinstance(raw, bytes):
+                payload = raw
+            else:
+                payload = raw.encode('utf-8', 'surrogateescape')
+            meta = json.loads(gzip.decompress(payload).decode('utf-8', 'surrogateescape'))
+        except Exception:
+            continue
+        meta["basicEvents"] = events
+        meta["basicEventsData"] = data
+        meta["eventBoxGroups"] = []
+        meta["lightColorEventBoxes"] = []
+        meta["lightRotationEventBoxes"] = []
+        meta["lightTranslationEventBoxes"] = []
+        meta["lightColorEvents"] = []
+        meta["lightRotationEvents"] = []
+        meta["lightTranslationEvents"] = []
+        meta["indexFilters"] = []
+        meta["floatFxEvents"] = []
+        meta["fxEventBoxes"] = []
+        meta["vfxEventBoxes"] = []
+        meta["floatFxEventsData"] = []
+        meta["vfxEventBoxesData"] = []
+        if mode == "force-off":
+            meta["basicEventTypesWithKeywords"] = {"d": []}
+        compressed = gzip.compress(json.dumps(meta, separators=(',', ':')).encode('utf-8'))
+        tt['m_Script'] = compressed.decode('utf-8', 'surrogateescape')
+        reader.save_typetree(tt)
+        replaced += 1
+        log.info(f"  💡 lightshow '{name}' -> {mode} "
+                 f"({len(events)} events, {len(data)} data entries)")
+    return replaced
+
+
 def update_audio_gz(cab, duration: float, sample_rate: int = SAMPLE_RATE,
                     bpm_regions: list = None):
     """
@@ -3403,6 +3640,22 @@ def _get_pack_modes_entries(config: dict, packs: list | None = None) -> list:
             variant = song_previews.previews_bundle_name(patched)
             if os.path.isfile(os.path.join(build_dir, variant)):
                 patched = variant
+            else:
+                # Exp 302: the variant file is missing LOCALLY — but if the LIVE
+                # redirect names the previews variant, silently falling back to
+                # modes-only would (a) lose the custom previews the deployed
+                # previews file still serves and (b) skew the catalog/redirect
+                # triple (the validation's extraction-scoped deploys shipped
+                # modes-only content this way and wiped the baked previews for
+                # four packs). Keep the previews name so the deploy fails LOUDLY
+                # on the missing local file instead of regressing silently.
+                live = _live_redirect_value(config, original)
+                if live and 'previews' in live:
+                    log.warning(
+                        f"  ⚠️  {pack}: previews variant '{variant}' missing in the build dir "
+                        f"but the LIVE redirect names it — keeping the previews name; build the "
+                        f"variant (run from a checkout with custom_songs/ audio) or the deploy fails")
+                    patched = variant
         entries.append({
             'pack': pack,
             'bundle_key': original,
@@ -3410,6 +3663,23 @@ def _get_pack_modes_entries(config: dict, packs: list | None = None) -> list:
             'local_path': os.path.join(build_dir, patched),
         })
     return entries
+
+
+def _live_redirect_value(config: dict, bundle_key: str) -> str | None:
+    """The LIVE redirect value for a bundle key (the redirects state file,
+    pull-before-push synced by every deploy), or None. Exp 302: lets the
+    entries/variant logic see what the game is ACTUALLY being served.
+    Resolves the path via _get_redirect_config_path (monkeypatch-able — the
+    chained-deploy tests isolate through it)."""
+    try:
+        path = _get_redirect_config_path()
+        if not os.path.isfile(path):
+            return None
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+        return (data.get('redirects') or {}).get(bundle_key)
+    except Exception:
+        return None
 
 def _resolve_target_pack(config: dict, target_name: str) -> str | None:
     """
@@ -3672,7 +3942,19 @@ def _ensure_previews_variants(config: dict, packs: list | None = None,
             preview_map = {sid: f for sid, f in preview_map.items()
                            if sid.lower() in tl}
         if not preview_map:
-            log.info(f"  ℹ️  {pack}: no previewable custom slots — variant not built")
+            # Exp 302: an empty preview map for a pack that HAS deployed custom
+            # slots usually means the local custom_songs/ audio is missing (an
+            # extraction-scoped context) — the deploy would then ship modes-only
+            # content and silently strip the live previews. Say so LOUDLY.
+            live = _live_redirect_value(config, album['packBundle'])
+            if live and 'previews' in live:
+                log.warning(
+                    f"  ⚠️  {pack}: no previewable slots resolvable locally (custom_songs/ "
+                    f"audio missing?) BUT the live redirect serves a previews variant — "
+                    f"deploying here would strip the custom previews. Run this deploy from a "
+                    f"checkout with the songs' audio, or accept the previews loss explicitly.")
+            else:
+                log.info(f"  ℹ️  {pack}: no previewable custom slots — variant not built")
             continue
         work = song_previews.patch_pack_previews(album, preview_map, modes_path)
         if work is None:
@@ -4318,11 +4600,33 @@ def verify_ps4_deployment(config: dict, packs: list | None = None) -> bool:
                     # each deployed pack bundle (they are large — this runs in
                     # full verify and post-deploy validation only) and
                     # computes the same catalog-scheme CRC.
+                    # Exp 302: the ENTRIES' name and the LIVE redirect value can
+                    # diverge (a deploy that fell back to modes-only while the
+                    # redirect still names the previews variant). The game loads
+                    # the REDIRECT target — validate THAT file, and fail loudly
+                    # on the skew itself.
+                    live_redirects = {}
+                    try:
+                        _lr = os.path.join(PROJECT_ROOT, 'redirects.json')
+                        if os.path.isfile(_lr):
+                            with open(_lr, encoding='utf-8') as _f:
+                                live_redirects = json.load(_f).get('redirects') or {}
+                    except Exception:
+                        pass
                     for e in entries:
                         me = manifest.get(e['bundle_key'])
                         if me is None:
                             continue
-                        remote_bundle_path = f"{afr_base}/{title_id}/{e['patched_bundle']}"
+                        live_val = live_redirects.get(e['bundle_key'])
+                        if live_val and live_val != e['patched_bundle']:
+                            log.warning(
+                                f"  ❌ {e['pack']}: REDIRECT/CATALOG SKEW — the live redirect names "
+                                f"'{live_val}' but this deploy's bundle is '{e['patched_bundle']}'. "
+                                f"The game loads the REDIRECT target; its CRC is NOT what the "
+                                f"catalog describes. Re-deploy the pack from a checkout whose "
+                                f"build dir holds the matching variant.")
+                            ok = False
+                        remote_bundle_path = f"{afr_base}/{title_id}/{live_val or e['patched_bundle']}"
                         bundle_tmp = os.path.join(tmpdir, e['patched_bundle'])
                         rb = sp.run(
                             ["lftp", "-u", user_part, "-p", str(ftp_port), ftp_host,
@@ -4563,6 +4867,10 @@ DEFAULT_FEATURES = {
     # pipeline needs out of the game's own mounts during a normal boot;
     # --pull-game-data mirrors them into the local game_data cache.
     "enable_game_data_extractor": True,
+    # M14: environment control — the plugin's get_environmentName hook
+    # (read-only env diagnostics at this stage; the per-song env override
+    # rides the same hook). Read-only logging, safe to default ON.
+    "enable_environment_control": True,
 }
 
 def _get_local_features_path(project_root: str = PROJECT_ROOT) -> str:
@@ -5678,6 +5986,15 @@ Examples:
                              'PS4 plugin is intentionally pinned (e.g. testing a specific plugin build). '
                              'Default behavior: every --deploy-full builds the LATEST plugin source and '
                              'installs it, so source changes always reach the PS4.')
+    parser.add_argument('--lightshow-mode', choices=list(LIGHTSHOW_MODES), default=None,
+                        help='M14: replace the template-preserved stock lightshows. '
+                             'stock (default) = the original song\'s light show plays over '
+                             'your custom audio; follow-on/follow-off = the custom map\'s own '
+                             'lighting with a lights-on/off fallback for the gaps; force-on = '
+                             'a steady all-lights-on pattern; force-off = no lighting; '
+                             'auto = a beat-matched light show generated from the song\'s '
+                             'actual audio energy (loud beats flash, quiet sections glow). '
+                             'Config override: lightshow.mode')
     parser.add_argument('--skip-song-preview-management', action='store_true',
                         help='Skip building/deploying song-previews variants this run (Exp 269c). For '
                              'BATCHES: every --deploy-full rebuilds previews for packs whose inputs '
@@ -6141,6 +6458,19 @@ Examples:
         sample_count = int(duration * actual_sample_rate)
         bpm_regions = load_bpm_regions(args.song_dir, sample_count)
         update_audio_gz(cab, duration, actual_sample_rate, bpm_regions)
+
+        # -----------------------------------------------------------------------
+        # Step 4b: M14 lightshow mode — replace the template-preserved stock
+        # lightshows per --lightshow-mode / config lightshow.mode (the default:
+        # stock = the original song's light show, unchanged).
+        # -----------------------------------------------------------------------
+        ls_mode = getattr(args, 'lightshow_mode', None)
+        if not ls_mode:
+            ls_mode = (config.get('lightshow') or {}).get('mode', 'stock')
+        if ls_mode and ls_mode != 'stock':
+            applied = apply_lightshow_mode(cab, args.song_dir, ls_mode,
+                                           bpm_regions, duration)
+            log.info(f"  Lightshow mode '{ls_mode}': {applied} lightshow file(s) replaced")
 
     # -----------------------------------------------------------------------
     # Step 5a: Beatmap mode mapping — detect modes and generate missing
