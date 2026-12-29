@@ -31,6 +31,13 @@ python3 beat_saber_deluxe/webapp/server.py       # binds 127.0.0.1:8765 and open
 Stop the server with Ctrl+C. Port busy? The launcher offers the options menu
 (use the existing instance / the next port).
 
+> **⚠️ Local vs hosted — know which one you're looking at:** the **hosted
+> github.io site** (the link in "New Here?" below) is the **command-builder
+> subset** — a few tabs, no deploys (a static page can't run the pipeline). The
+> **full app** is the **local server** at `http://127.0.0.1:8765` — launched by
+> the command above. If the badge reads "Pages mode", you're on the hosted
+> copy; start the local server and open the local URL instead.
+
 ## 🆕 First-Time Setup (the web app path)
 
 Run it once, then the quick reference above is your whole world:
