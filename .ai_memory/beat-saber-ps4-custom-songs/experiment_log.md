@@ -424,3 +424,21 @@ Archived logs: `experiment_log_archive/` (the previous feature ended at Exp
 - The VS Code tasks: Pi Install / Pi Upgrade-and-Launch / Pi Persist / Web App
   Install-and-Run. The README restructured (the web-app quick refs at the top,
   the CLI below, the banner de-staled).
+
+### Experiment 304 (continued): the BATCH editing + the load-into-Pick-a-Song (webapp 0.6.26) (2026-11-14)
+- **The user's ask:** the per-song lightshow/metadata overrides for a batch
+  deployment (+ the save into the batch) AND the batch → Pick-a-Song load
+  flow — "they both bring some unique usefulness".
+- **Feature 1 — the per-song editing:** the batch table's rows are editable
+  (the song name, the artist, the light show dropdown — the Deploy tab's six
+  modes); the edits apply to the next deploy; **Save batch…** persists them
+  (the example packs save as a new custom batch — the scripts stay the source
+  of truth). The batch format v1 carries lightshow_mode per song (validated
+  against the six modes, the round-trip safe, the default stock).
+- **Feature 2 — → Pick a Song:** each row's button loads that song into the
+  Deploy tab: the BeatSaver map fetch (the full picked-song card), the slot,
+  the labels, and the light show pre-filled — ready to tweak and deploy solo.
+- The plumbing: deploy.py LIGHTSHOW_MODES (the fail-fast validate + the argv
+  --lightshow-mode when != stock), the batch validation (the modes + the
+  round-trip), the jobs_batch passthrough. 6 new tests. Suite: 1112 passed /
+  3 skipped. The versions: v0.8059 / 0.5371 / 0.6.26.

@@ -256,7 +256,7 @@ class TestReleaseLayoutParsing:
                      "example_script_to_install_custom_songs_over_lizzo_music_pack.sh"]:
             shutil.copy2(src / name, scripts_dir / name)
         monkeypatch.setattr(batch_mod, "EXAMPLE_DIRS", [scripts_dir])
-        packs = batch_mod.parse_example_scripts()
+        packs = batch.parse_example_scripts()
         assert len(packs) == 3, f"release layout not parsed: {len(packs)} packs"
         names = sorted(p["name"] for p in packs)
         assert "Rolling Stones" in names and "Billie Eilish" in names
@@ -264,7 +264,7 @@ class TestReleaseLayoutParsing:
     def test_repo_layout_still_wins(self, monkeypatch):
         """The dev layout (docs/example-scripts) keeps working unchanged."""
         from adapters import batch as batch_mod
-        packs = batch_mod.parse_example_scripts()
+        packs = batch.parse_example_scripts()
         assert len(packs) == 34
 
     def test_both_layouts_no_duplicates(self, monkeypatch, tmp_path):
@@ -279,7 +279,7 @@ class TestReleaseLayoutParsing:
         shutil.copy2(canonical / "example_script_to_install_custom_songs_over_rolling_stones_music_pack.sh",
                      stray / "example_script_to_install_custom_songs_over_rolling_stones_music_pack.sh")
         monkeypatch.setattr(batch_mod, "EXAMPLE_DIRS", [canonical, stray])
-        packs = batch_mod.parse_example_scripts()
+        packs = batch.parse_example_scripts()
         rs = [p for p in packs if "Rolling Stones" in p["name"]]
         assert len(rs) == 1, "duplicate pack from two layouts"
         assert len(packs) == 34
@@ -303,3 +303,57 @@ class TestExampleDirsBothLayouts:
         from adapters import paths
         # dev shape: docs under RELEASE_ROOT
         assert paths.release_root_surname() in (paths.RELEASE_ROOT, paths.PROJECT_DIR)
+
+
+class TestBatchLightshowMode:
+    """Exp 304: the per-song lightshow mode in the batch files — validated,
+    round-tripped, and passed through to the deploy argv."""
+
+    @staticmethod
+    def _setup(tmp_path, monkeypatch):
+        monkeypatch.setattr(batch, "BATCH_DIR", tmp_path)
+
+    def test_lightshow_mode_validated_and_round_tripped(self, tmp_path, monkeypatch):
+        self._setup(tmp_path, monkeypatch)
+        data = {"format": "bsd-batch", "version": 1, "name": "LMFAO",
+                "songs": [{"map_id": "5aca", "target": "BloodSweatAndTears",
+                           "lightshow_mode": "auto"}]}
+        saved = batch.save_custom_batch(data, "lmfao.json")
+        assert saved["songs"][0]["lightshow_mode"] == "auto"
+        loaded = batch.load_custom_batch("lmfao.json")
+        assert loaded["songs"][0]["lightshow_mode"] == "auto"
+
+    def test_lightshow_mode_rejects_unknown(self, tmp_path, monkeypatch):
+        self._setup(tmp_path, monkeypatch)
+        bad = {"format": "bsd-batch", "version": 1, "name": "x",
+               "songs": [{"map_id": "5aca", "target": "x",
+                          "lightshow_mode": "strobe-mode"}]}
+        with pytest.raises(ValueError, match="lightshow_mode"):
+            batch.save_custom_batch(bad, "bad.json")
+
+    def test_lightshow_mode_defaults_to_stock(self, tmp_path, monkeypatch):
+        self._setup(tmp_path, monkeypatch)
+        data = {"format": "bsd-batch", "version": 1, "name": "x",
+                "songs": [{"map_id": "5aca", "target": "x"}]}
+        saved = batch.save_custom_batch(data, "d.json")
+        assert saved["songs"][0]["lightshow_mode"] == "stock"
+
+    def test_batch_deploy_argv_carries_lightshow_mode(self):
+        from adapters.deploy import DeployOptions
+        opts = DeployOptions(map_id="5aca", target="BloodSweatAndTears",
+                             lightshow_mode="auto")
+        argv = opts.build_argv()
+        assert "--lightshow-mode" in argv
+        assert argv[argv.index("--lightshow-mode") + 1] == "auto"
+
+    def test_batch_deploy_argv_omits_stock(self):
+        from adapters.deploy import DeployOptions
+        opts = DeployOptions(map_id="5aca", target="BloodSweatAndTears",
+                             lightshow_mode="stock")
+        assert "--lightshow-mode" not in opts.build_argv()
+
+    def test_batch_deploy_rejects_unknown_mode(self):
+        from adapters.deploy import DeployOptions
+        with pytest.raises(ValueError, match="lightshow mode"):
+            DeployOptions(map_id="5aca", target="x",
+                          lightshow_mode="strobe").build_argv()

@@ -472,9 +472,15 @@
       <p class="muted" id="batch-desc"></p>
       <table class="loadout" id="batch-table">
         <thead><tr><th>#</th><th>BeatSaver ID</th><th>Custom song</th>
-          <th>Artist</th><th>Target slot</th><th>Codec</th><th></th></tr></thead>
+          <th>Artist</th><th>Target slot</th><th>Codec</th><th>Light show</th><th></th></tr></thead>
         <tbody></tbody>
       </table>
+      <p class="muted" id="batch-edit-hint" style="display:none">
+        ✏️ Edit the labels and the light show right in the table — the changes apply to the
+        next deploy of this batch. <b>Save batch…</b> writes them into the saved batch for
+        every future deployment (the example packs save as a new custom batch — the scripts
+        themselves stay untouched). <b>→ Pick a Song</b> loads one song into the Deploy tab
+        with everything pre-filled, ready to tweak and deploy on its own.</p>
       <div class="row" id="batch-actions">
         <button id="btn-batch-deploy" class="primary big">Deploy batch</button>
         <button id="btn-batch-add" class="hidden">+ Add song</button>

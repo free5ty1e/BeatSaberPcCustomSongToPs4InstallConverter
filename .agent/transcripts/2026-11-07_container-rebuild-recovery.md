@@ -377,3 +377,16 @@ staged but never committed or summarized).
   no-repeats rule); the LMFAO playlist = 3 songs + 9 stock, the slots await the
   Beat Sage songs.
 - The suite: 1106 passed / 3 skipped; ruff clean. The versions: v0.8059 / 0.5371 / 0.6.25.
+
+## Cycle 17 — the batch editing + the load-into-Pick-a-Song (webapp 0.6.26)
+
+- The user's ask: the per-song overrides (the lightshow + the metadata) with
+  the save-into-batch, AND the batch → Pick-a-Song load. Both built.
+- The backend: deploy.py LIGHTSHOW_MODES + the validate; the batch adapter
+  (the lightshow_mode validated + round-tripped); jobs_batch passes it.
+- The UI: the editable batch rows (the labels + the lightshow dropdown), the
+  edit-hint footnote, → Pick a Song per row (the BeatSaver fetch + the
+  pre-filled Deploy tab + the page switch). 6 tests. Suite 1112/3.
+- The webapp server relaunched for the user (the Pages-mode confusion
+  resolved: the hosted github.io = the command-builder subset; the local
+  server = the full app — the README callout added).

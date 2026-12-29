@@ -5,6 +5,21 @@ It never re-implements conversion, deploy, or validation logic — every deploy 
 subprocess argv call to the pipeline (plan:
 `.agent/plans/web-app-song-conversion-pipeline-interface.md`).
 
+## 0.6.26 (2026-11-14)
+### Added — the Batch tab: per-song editing + the load-into-Pick-a-Song flow
+- **Per-song editing in the batch table**: the song name, the artist, and the
+  **light show mode** (the six-mode dropdown, the Deploy tab's same options)
+  are editable right in the table — the changes apply to the next deploy of
+  the batch; **Save batch…** writes them into the saved batch file for every
+  future deployment (the example packs save as a new custom batch — the
+  scripts themselves stay the untouched source of truth).
+- **→ Pick a Song** per row: loads that song into the Deploy tab with the
+  slot, the display labels, and the light show pre-filled — ready to tweak
+  the options and deploy on its own.
+- The batch format v1 carries `lightshow_mode` per song (validated against
+  the six modes, the round-trip safe, the default `stock`); the batch deploys
+  pass it to the pipeline as `--lightshow-mode` per song.
+
 ## 0.6.25 (2026-11-14)
 ### Added — M14: the Deploy tab's Light show radio group
 - Six self-explanatory modes (Stock / Auto beat-matched / Map's lighting with

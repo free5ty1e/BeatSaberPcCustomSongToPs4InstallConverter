@@ -1502,12 +1502,27 @@ async function batchSelectChanged() {
   }
 }
 
+const LIGHTSHOW_MODE_LABELS = [
+  ["stock", "Stock (original song's)"],
+  ["auto", "Auto: beat-matched"],
+  ["follow-on", "Map's + lights-on"],
+  ["follow-off", "Map's + dark"],
+  ["force-on", "Force ON"],
+  ["force-off", "Force OFF"],
+];
+
+function batchLightshowSelect(i, value) {
+  const opts = LIGHTSHOW_MODE_LABELS.map(([v, label]) =>
+    `<option value="${v}"${v === (value || "stock") ? " selected" : ""}>${label}</option>`).join("");
+  return `<select class="batch-lightshow" data-i="${i}" style="max-width:11em">${opts}</select>`;
+}
+
 function batchRender(name, desc, editable) {
   $("batch-title").textContent = name || "Batch";
   $("batch-desc").textContent = desc || "";
   const body = $("batch-table").querySelector("tbody");
   if (!batchSongs.length) {
-    body.innerHTML = `<tr><td colspan='7' class='muted'>${
+    body.innerHTML = `<tr><td colspan='8' class='muted'>${
       editable ? "No songs yet — use ＋ Add song below."
                : "This pack has no songs (parse error?)"}</td></tr>`;
   } else {
@@ -1515,21 +1530,57 @@ function batchRender(name, desc, editable) {
       <tr>
         <td>${i + 1}</td>
         <td><code>${esc(s.map_id)}</code></td>
-        <td>${esc(s.song_name || "(name from BeatSaver)")}</td>
-        <td>${esc(s.artist || "")}</td>
+        <td>${editable
+            ? `<input class="batch-song-name" data-i="${i}" value="${esc(s.song_name || "")}"
+                     placeholder="(name from BeatSaver)" style="min-width:12em">`
+            : esc(s.song_name || "(name from BeatSaver)")}</td>
+        <td>${editable
+            ? `<input class="batch-artist" data-i="${i}" value="${esc(s.artist || "")}"
+                     placeholder="(artist)" style="min-width:9em">`
+            : esc(s.artist || "")}</td>
         <td><code>${esc(s.target)}</code></td>
         <td>${esc(s.audio || "pcm16")}</td>
+        <td>${batchLightshowSelect(i, s.lightshow_mode)}</td>
         <td>${editable
-            ? `<button class="batch-remove" data-i="${i}">✕</button>`
+            ? `<button class="batch-remove" data-i="${i}" title="Remove from batch">✕</button>`
             : ""}</td>
       </tr>`).join("");
+    // the per-song actions: the load-into-Pick-a-Song buttons (a column-less
+    // pattern: the buttons ride the BeatSaver-ID cell for every row)
+    body.querySelectorAll("td:nth-child(2)").forEach((td, idx) => {
+      const load = document.createElement("button");
+      load.className = "link batch-load";
+      load.dataset.i = String(idx);
+      load.title = "Load this song into the Pick a Song tab — the slot, the labels and the light show pre-filled, ready to deploy on its own";
+      load.textContent = "→ Pick a Song";
+      td.appendChild(document.createElement("br"));
+      td.appendChild(load);
+    });
+    body.querySelectorAll("button.batch-load").forEach(b =>
+      b.addEventListener("click", () => pickFromBatch(parseInt(b.dataset.i, 10))));
     body.querySelectorAll("button.batch-remove").forEach(b =>
       b.addEventListener("click", () => {
         batchSongs.splice(parseInt(b.dataset.i, 10), 1);
         batchRender($("batch-title").textContent, $("batch-desc").textContent, true);
       }));
+    // the inline edits mutate the batch songs (the per-deploy overrides; the
+    // Save writes them into the saved batch file)
+    body.querySelectorAll("input.batch-song-name").forEach(inp =>
+      inp.addEventListener("input", () => {
+        batchSongs[parseInt(inp.dataset.i, 10)].song_name = inp.value;
+      }));
+    body.querySelectorAll("input.batch-artist").forEach(inp =>
+      inp.addEventListener("input", () => {
+        batchSongs[parseInt(inp.dataset.i, 10)].artist = inp.value;
+      }));
+    body.querySelectorAll("select.batch-lightshow").forEach(sel =>
+      sel.addEventListener("change", () => {
+        batchSongs[parseInt(sel.dataset.i, 10)].lightshow_mode = sel.value;
+      }));
   }
   const isEditable = editable || batchMode === "saved";
+  const hint = $("batch-edit-hint");
+  if (hint) hint.style.display = batchSongs.length ? "" : "none";
   $("btn-batch-add").classList.toggle("hidden", !isEditable);
   $("btn-batch-save").classList.toggle("hidden", !isEditable);
   $("btn-batch-export").classList.toggle("hidden", !batchSongs.length);
@@ -1538,6 +1589,43 @@ function batchRender(name, desc, editable) {
   $("batch-edit-name-row").classList.toggle("hidden", !isEditable);
   if (isEditable && !$("batch-name").value) $("batch-name").value = name || "";
   $("btn-batch-deploy").disabled = !batchSongs.length;
+}
+
+async function pickFromBatch(i) {
+  const song = batchSongs[i];
+  if (!song || !song.map_id) return;
+  try {
+    // the same beatmap fetch the search-pick uses — the full info (the diffs,
+    // the warnings) for the Deploy tab's picked-song card
+    state.pickedSong = await api(`/api/beatsaver/map/${encodeURIComponent(song.map_id)}`);
+  } catch (e) {
+    // the BeatSaver unreachable — the minimal shape still deploys (the map_id
+    // is what the pipeline needs)
+    state.pickedSong = { source: "beatsaver", id: song.map_id,
+                         name: song.song_name || song.map_id,
+                         songAuthorName: song.artist || "" };
+  }
+  // the target slot + the labels + the light show — everything pre-filled
+  $("deploy-pack").value = "";
+  const slotSel = $("deploy-slot");
+  const target = song.target || "";
+  let matched = false;
+  for (const o of slotSel.options) {
+    if (o.value === target) { slotSel.value = target; matched = true; break; }
+  }
+  if (!matched && target) {
+    const o = document.createElement("option");
+    o.value = target; o.textContent = target;
+    slotSel.appendChild(o); slotSel.value = target;
+  }
+  $("opt-songname").value = song.song_name || "";
+  $("opt-artist").value = song.artist || "";
+  const wantMode = song.lightshow_mode || "stock";
+  const radio = document.querySelector(`input[name="opt-lightshow"][value="${wantMode}"]`);
+  if (radio) radio.checked = true;
+  updateDeployPreview();
+  showPage("deployPage");
+  setResult("deploy-status", `Loaded "${song.song_name || song.map_id}" from the batch — review and deploy, or tweak the options first.`, "ok");
 }
 
 function batchEntryFromSong(s, target) {

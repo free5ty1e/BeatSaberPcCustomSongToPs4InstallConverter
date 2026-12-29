@@ -30,6 +30,12 @@ _VALUE_FLAGS = {
 }
 
 
+# M14: the lightshow modes — mirror the pipeline's LIGHTSHOW_MODES (the
+# argparse choices make the final word; this copy fail-fasts in the UI layer).
+LIGHTSHOW_MODES = ("stock", "follow-on", "follow-off", "force-on", "force-off", "auto")
+
+
+
 @dataclasses.dataclass
 class DeployOptions:
     """Typed options for one song deploy. Defaults = the example scripts'."""
@@ -72,6 +78,9 @@ class DeployOptions:
                              "staging and deploy).")
         if self.audio not in ("pcm16", "vorbis", "hevag"):
             raise ValueError(f"Unknown audio codec: {self.audio!r}")
+        if self.lightshow_mode not in LIGHTSHOW_MODES:
+            raise ValueError(f"Unknown lightshow mode: {self.lightshow_mode!r} "
+                             f"(expected one of {', '.join(LIGHTSHOW_MODES)})")
 
     def build_argv(self) -> list[str]:
         """Assemble the pipeline argv. Raises if required options are missing."""

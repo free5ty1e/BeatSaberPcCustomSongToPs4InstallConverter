@@ -780,6 +780,7 @@ def jobs_batch(body: dict):
             skip_plugin=bool(s.get("skip_plugin", False)),
             song_name=str(s.get("song_name", "")).strip(),
             artist=str(s.get("artist", "")).strip(),
+            lightshow_mode=str(s.get("lightshow_mode", "stock")).strip() or "stock",
         )
         try:
             argv.append(opts.build_argv())
