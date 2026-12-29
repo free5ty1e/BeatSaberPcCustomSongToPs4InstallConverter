@@ -30,6 +30,12 @@ _VALUE_FLAGS = {
 }
 
 
+# M14: the lightshow modes — mirror the pipeline's LIGHTSHOW_MODES (the
+# argparse choices make the final word; this copy fail-fasts in the UI layer).
+LIGHTSHOW_MODES = ("stock", "follow-on", "follow-off", "force-on", "force-off", "auto")
+
+
+
 @dataclasses.dataclass
 class DeployOptions:
     """Typed options for one song deploy. Defaults = the example scripts'."""
@@ -53,6 +59,10 @@ class DeployOptions:
     enable_modes: str = ""      # extra characteristics, e.g. "OneSaber,90Degree"
     skip_mode_generation: bool = False
     disable_mode_mapping: bool = False
+    # M14: the lightshow mode — what plays as the song's lighting:
+    # stock (the original song's light show) / follow-on / follow-off /
+    # force-on / force-off / auto (the beat-matched generation)
+    lightshow_mode: str = "stock"
 
     def validate(self) -> None:
         if not self.map_id and not self.song_dir:
@@ -68,6 +78,9 @@ class DeployOptions:
                              "staging and deploy).")
         if self.audio not in ("pcm16", "vorbis", "hevag"):
             raise ValueError(f"Unknown audio codec: {self.audio!r}")
+        if self.lightshow_mode not in LIGHTSHOW_MODES:
+            raise ValueError(f"Unknown lightshow mode: {self.lightshow_mode!r} "
+                             f"(expected one of {', '.join(LIGHTSHOW_MODES)})")
 
     def build_argv(self) -> list[str]:
         """Assemble the pipeline argv. Raises if required options are missing."""
@@ -98,6 +111,8 @@ class DeployOptions:
             argv += ["--artist", self.artist]
         if self.enable_modes:
             argv += ["--enable-modes", self.enable_modes]
+        if self.lightshow_mode and self.lightshow_mode != "stock":
+            argv += ["--lightshow-mode", self.lightshow_mode]
         if self.skip_mode_generation:
             argv.append("--skip-mode-generation")
         if self.disable_mode_mapping:

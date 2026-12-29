@@ -36,6 +36,7 @@ import json
 import re
 
 from . import paths
+from .deploy import LIGHTSHOW_MODES
 
 # The example scripts live at docs/example-scripts/ in BOTH the repo and the
 # release zip (moved from .agent/docs/ so the layouts match — Exp 259). The
@@ -197,9 +198,13 @@ def _validate_batch(data: dict, source: str) -> dict:
             "audio": s.get("audio", "pcm16"),
             "pad_fsb5": bool(s.get("pad_fsb5", False)),
             "convert_to_v3": bool(s.get("convert_to_v3", True)),
+            "lightshow_mode": (str(s.get("lightshow_mode", "stock")).strip() or "stock"),
         }
         if entry["audio"] not in ("pcm16", "vorbis", "hevag"):
             raise ValueError(f"{source}: songs[{i}].audio must be pcm16|vorbis|hevag")
+        if entry["lightshow_mode"] not in LIGHTSHOW_MODES:
+            raise ValueError(f"{source}: songs[{i}].lightshow_mode must be one of "
+                             f"{', '.join(LIGHTSHOW_MODES)}")
         # preserve unknown keys for round-trip safety
         for k, v in s.items():
             if k not in entry:

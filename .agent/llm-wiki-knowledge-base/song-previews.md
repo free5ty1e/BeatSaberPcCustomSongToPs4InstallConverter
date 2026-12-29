@@ -123,3 +123,26 @@ bug. Diagnose with the pack_modes_bundles/manifest.json `previews` list
 `previews=['MessItUp']` while StartMeUp was the new deploy, which named the
 bug instantly). Also: console file mtimes lie (PS4 clock skew) — trust the
 manifest's previewsAt unix timestamps and the pipeline log's local times.
+
+
+## Exp 302 — the previews-loss regression class (variant fallback + redirect healing)
+
+**How baked previews were silently stripped (2026-11-13):** a deploy whose build dir lacks
+the modes+previews variant falls back to the MODES-ONLY bundle (`_get_pack_modes_entries`);
+if the deploy's context can't build the variant (an extraction whose `custom_songs/` lacks
+the songs' audio → empty preview maps), it ships modes-only content, rewrites the redirects
+to the modes names, and regenerates the catalog consistently — **verify stays green** (the
+CRC guard checked the entries' name, not the redirect target). The custom previews the old
+previews file still served are lost silently.
+
+**The invariant now enforced (pipeline v0.5370):**
+1. When previews are ON and the live redirect names a previews variant, the entries KEEP the
+   previews name even if the file is missing locally — the deploy fails loudly instead.
+2. `_ensure_previews_variants` warns loudly when a pack's preview map is empty while the
+   live redirect serves previews.
+3. The post-deploy CRC guard validates the file at the REDIRECT target (the game's actual
+   load path) and fails on the entries-vs-redirect skew.
+
+**Repair pattern:** re-run `--deploy-pack-modes` for the affected packs from a checkout whose
+build dir holds the previews variants (the bakes ride on `custom_songs/` audio being
+present).

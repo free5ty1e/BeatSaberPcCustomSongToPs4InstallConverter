@@ -315,9 +315,10 @@ async function generateWithBeatsage() {
       "process this audio (it gets uploaded to beatsage.com).", "bad");
     return;
   }
+  const staged = $("bsage-staged-audio").value;
   const file = $("bsage-audio").files[0];
-  if (!file) {
-    setResult("bsage-result", "Pick an audio file first (.wav/.ogg/.flac/.mp3/.aiff/.egg).", "bad");
+  if (!file && !staged) {
+    setResult("bsage-result", "Pick an audio file first (.wav/.ogg/.flac/.mp3/.aiff/.egg) — or fetch one from YouTube above.", "bad");
     return;
   }
   const diffs = bsageCheckedValues("bsage-diff");
@@ -336,8 +337,12 @@ async function generateWithBeatsage() {
   log.classList.remove("hidden");
   log.textContent = "";
   const fd = new FormData();
-  fd.append("audio", file);
-  fd.append("title", $("bsage-title").value.trim() || file.name.replace(/\.[^.]+$/, ""));
+  if (staged) {
+    fd.append("staged_audio", staged);
+  } else {
+    fd.append("audio", file);
+  }
+  fd.append("title", $("bsage-title").value.trim() || (staged ? staged.replace(/\.[^.]+$/, "") : file.name.replace(/\.[^.]+$/, "")));
   fd.append("artist", $("bsage-artist").value.trim() || "Unknown Artist");
   fd.append("difficulties", diffs.join(","));
   fd.append("modes", bsageCheckedValues("bsage-mode").join(",") || "Standard");
@@ -692,6 +697,7 @@ function currentOpts() {
     skip_plugin: $("opt-skip-plugin").checked,
     song_name: $("opt-songname").value.trim(),
     artist: $("opt-artist").value.trim(),
+    lightshow_mode: (document.querySelector('input[name="opt-lightshow"]:checked') || {}).value || "stock",
   };
 }
 
@@ -1100,7 +1106,7 @@ let flagsDirty = false;
 // Simulated PS4 launch toast — mirrors the plugin's exact format
 // (main.cpp module_start): "BS Deluxe vX (ON)\nBy Chris Primeish\n(N/4 features ON)"
 // — or "(OFF) … (official songs only)" when the kill switch is off.
-const TOAST_VERSION = "v0.8055";
+const TOAST_VERSION = "v0.8056";
 const FEATURE_FLAG_KEYS = ["enable_custom_song_replacements",
                            "enable_song_metadata_modification",
                            "enable_beatmap_mode_mapping",
@@ -1496,12 +1502,27 @@ async function batchSelectChanged() {
   }
 }
 
+const LIGHTSHOW_MODE_LABELS = [
+  ["stock", "Stock (original song's)"],
+  ["auto", "Auto: beat-matched"],
+  ["follow-on", "Map's + lights-on"],
+  ["follow-off", "Map's + dark"],
+  ["force-on", "Force ON"],
+  ["force-off", "Force OFF"],
+];
+
+function batchLightshowSelect(i, value) {
+  const opts = LIGHTSHOW_MODE_LABELS.map(([v, label]) =>
+    `<option value="${v}"${v === (value || "stock") ? " selected" : ""}>${label}</option>`).join("");
+  return `<select class="batch-lightshow" data-i="${i}" style="max-width:11em">${opts}</select>`;
+}
+
 function batchRender(name, desc, editable) {
   $("batch-title").textContent = name || "Batch";
   $("batch-desc").textContent = desc || "";
   const body = $("batch-table").querySelector("tbody");
   if (!batchSongs.length) {
-    body.innerHTML = `<tr><td colspan='7' class='muted'>${
+    body.innerHTML = `<tr><td colspan='8' class='muted'>${
       editable ? "No songs yet — use ＋ Add song below."
                : "This pack has no songs (parse error?)"}</td></tr>`;
   } else {
@@ -1509,21 +1530,57 @@ function batchRender(name, desc, editable) {
       <tr>
         <td>${i + 1}</td>
         <td><code>${esc(s.map_id)}</code></td>
-        <td>${esc(s.song_name || "(name from BeatSaver)")}</td>
-        <td>${esc(s.artist || "")}</td>
+        <td>${editable
+            ? `<input class="batch-song-name" data-i="${i}" value="${esc(s.song_name || "")}"
+                     placeholder="(name from BeatSaver)" style="min-width:12em">`
+            : esc(s.song_name || "(name from BeatSaver)")}</td>
+        <td>${editable
+            ? `<input class="batch-artist" data-i="${i}" value="${esc(s.artist || "")}"
+                     placeholder="(artist)" style="min-width:9em">`
+            : esc(s.artist || "")}</td>
         <td><code>${esc(s.target)}</code></td>
         <td>${esc(s.audio || "pcm16")}</td>
+        <td>${batchLightshowSelect(i, s.lightshow_mode)}</td>
         <td>${editable
-            ? `<button class="batch-remove" data-i="${i}">✕</button>`
+            ? `<button class="batch-remove" data-i="${i}" title="Remove from batch">✕</button>`
             : ""}</td>
       </tr>`).join("");
+    // the per-song actions: the load-into-Pick-a-Song buttons (a column-less
+    // pattern: the buttons ride the BeatSaver-ID cell for every row)
+    body.querySelectorAll("td:nth-child(2)").forEach((td, idx) => {
+      const load = document.createElement("button");
+      load.className = "link batch-load";
+      load.dataset.i = String(idx);
+      load.title = "Load this song into the Pick a Song tab — the slot, the labels and the light show pre-filled, ready to deploy on its own";
+      load.textContent = "→ Pick a Song";
+      td.appendChild(document.createElement("br"));
+      td.appendChild(load);
+    });
+    body.querySelectorAll("button.batch-load").forEach(b =>
+      b.addEventListener("click", () => pickFromBatch(parseInt(b.dataset.i, 10))));
     body.querySelectorAll("button.batch-remove").forEach(b =>
       b.addEventListener("click", () => {
         batchSongs.splice(parseInt(b.dataset.i, 10), 1);
         batchRender($("batch-title").textContent, $("batch-desc").textContent, true);
       }));
+    // the inline edits mutate the batch songs (the per-deploy overrides; the
+    // Save writes them into the saved batch file)
+    body.querySelectorAll("input.batch-song-name").forEach(inp =>
+      inp.addEventListener("input", () => {
+        batchSongs[parseInt(inp.dataset.i, 10)].song_name = inp.value;
+      }));
+    body.querySelectorAll("input.batch-artist").forEach(inp =>
+      inp.addEventListener("input", () => {
+        batchSongs[parseInt(inp.dataset.i, 10)].artist = inp.value;
+      }));
+    body.querySelectorAll("select.batch-lightshow").forEach(sel =>
+      sel.addEventListener("change", () => {
+        batchSongs[parseInt(sel.dataset.i, 10)].lightshow_mode = sel.value;
+      }));
   }
   const isEditable = editable || batchMode === "saved";
+  const hint = $("batch-edit-hint");
+  if (hint) hint.style.display = batchSongs.length ? "" : "none";
   $("btn-batch-add").classList.toggle("hidden", !isEditable);
   $("btn-batch-save").classList.toggle("hidden", !isEditable);
   $("btn-batch-export").classList.toggle("hidden", !batchSongs.length);
@@ -1532,6 +1589,43 @@ function batchRender(name, desc, editable) {
   $("batch-edit-name-row").classList.toggle("hidden", !isEditable);
   if (isEditable && !$("batch-name").value) $("batch-name").value = name || "";
   $("btn-batch-deploy").disabled = !batchSongs.length;
+}
+
+async function pickFromBatch(i) {
+  const song = batchSongs[i];
+  if (!song || !song.map_id) return;
+  try {
+    // the same beatmap fetch the search-pick uses — the full info (the diffs,
+    // the warnings) for the Deploy tab's picked-song card
+    state.pickedSong = await api(`/api/beatsaver/map/${encodeURIComponent(song.map_id)}`);
+  } catch (e) {
+    // the BeatSaver unreachable — the minimal shape still deploys (the map_id
+    // is what the pipeline needs)
+    state.pickedSong = { source: "beatsaver", id: song.map_id,
+                         name: song.song_name || song.map_id,
+                         songAuthorName: song.artist || "" };
+  }
+  // the target slot + the labels + the light show — everything pre-filled
+  $("deploy-pack").value = "";
+  const slotSel = $("deploy-slot");
+  const target = song.target || "";
+  let matched = false;
+  for (const o of slotSel.options) {
+    if (o.value === target) { slotSel.value = target; matched = true; break; }
+  }
+  if (!matched && target) {
+    const o = document.createElement("option");
+    o.value = target; o.textContent = target;
+    slotSel.appendChild(o); slotSel.value = target;
+  }
+  $("opt-songname").value = song.song_name || "";
+  $("opt-artist").value = song.artist || "";
+  const wantMode = song.lightshow_mode || "stock";
+  const radio = document.querySelector(`input[name="opt-lightshow"][value="${wantMode}"]`);
+  if (radio) radio.checked = true;
+  updateDeployPreview();
+  showPage("deployPage");
+  setResult("deploy-status", `Loaded "${song.song_name || song.map_id}" from the batch — review and deploy, or tweak the options first.`, "ok");
 }
 
 function batchEntryFromSong(s, target) {
@@ -1886,6 +1980,94 @@ document.addEventListener("DOMContentLoaded", () => {
   $("bs-filter-enh").addEventListener("change", searchBeatSaver);
   $("btn-bs-lookup").addEventListener("click", lookupMapId);
   $("btn-bsage-generate").addEventListener("click", generateWithBeatsage);
+
+  // ── M14: the YouTube audio fetch (the LMFAO-playlist flow) ──
+  async function refreshFetchedAudio() {
+    if (state.mode !== "local-backend") return;
+    try {
+      const r = await fetch("/api/youtube/fetched");
+      const d = await r.json();
+      const sel = $("bsage-staged-audio");
+      const prev = sel.value;
+      sel.innerHTML = '<option value="">— none —</option>';
+      for (const f of (d.files || [])) {
+        const o = document.createElement("option");
+        o.value = f.name;
+        o.textContent = `${f.name}  (${(f.size / 1048576).toFixed(1)} MB)`;
+        sel.appendChild(o);
+      }
+      if (prev) sel.value = prev;
+    } catch (e) { /* the pages mode / the server down — silent */ }
+  }
+  function pollYouTubeFetch(after) {
+    api(`/api/jobs/lines?after=${after}`)
+      .then(j => {
+        const log = $("bsage-log");
+        if (j.lines && j.lines.length) {
+          log.textContent += j.lines.join("\n") + "\n";
+          log.scrollTop = log.scrollHeight;
+        }
+        if (j.running) {
+          setTimeout(() => pollYouTubeFetch(j.index || after), 1200);
+          return;
+        }
+        const btn = $("btn-ytfetch");
+        btn.disabled = false;
+        btn.textContent = "Fetch audio (MP3)";
+        refreshFetchedAudio();
+        if (j.job && j.job.exit_code === 0) {
+          setResult("bsage-result", "✅ Audio fetched — pick it in the dropdown above, then Generate with Beat Sage.", "ok");
+        } else {
+          setResult("bsage-result", `❌ The fetch failed (exit ${j.job ? j.job.exit_code : "?"}) — see the console.`, "bad");
+        }
+      })
+      .catch(e => {
+        $("btn-ytfetch").disabled = false;
+        $("btn-ytfetch").textContent = "Fetch audio (MP3)";
+      });
+  }
+
+  $("btn-ytfetch").addEventListener("click", async () => {
+    const url = $("ytfetch-url").value.trim();
+    const title = $("bsage-title").value.trim();
+    const result = $("bsage-result");
+    const log = $("bsage-log");
+    if (!url) {
+      setResult("bsage-result", "Paste a YouTube URL first.", "bad");
+      return;
+    }
+    if (state.mode !== "local-backend") {
+      setResult("bsage-result", "Command-builder mode can't fetch — use the local backend.", "bad");
+      return;
+    }
+    if (!$("bsage-rights").checked) {
+      setResult("bsage-result", "Tick the rights box first — you assert the right to fetch this audio for personal use.", "bad");
+      return;
+    }
+    const btn = $("btn-ytfetch");
+    btn.disabled = true;
+    btn.textContent = "Fetching…";
+    log.classList.remove("hidden");
+    log.textContent = "";
+    setResult("bsage-result", "", "");
+    try {
+      const fd = new FormData();
+      fd.append("url", url);
+      fd.append("title", title);
+      const r = await fetch("/api/youtube/fetch", { method: "POST", body: fd });
+      const d = await r.json();
+      if (!r.ok || !d.ok) {
+        setResult("bsage-result", d.detail || "The fetch failed to start.", "bad");
+        return;
+      }
+      pollYouTubeFetch(0);
+    } catch (e) {
+      setResult("bsage-result", `The fetch failed: ${e}`, "bad");
+      btn.disabled = false;
+      btn.textContent = "Fetch audio (MP3)";
+    }
+  });
+  refreshFetchedAudio();
   $("btn-bsage-testsong").addEventListener("click", useTestSong);
   $("btn-testsongs-attach").addEventListener("click", () => {
     // bridge: the Test Songs card → the Beat Sage form (select + attach)
@@ -1902,6 +2084,8 @@ document.addEventListener("DOMContentLoaded", () => {
   $("deploy-pack").addEventListener("change", () => {});
   ["opt-audio", "opt-v3", "opt-skip-plugin", "opt-pad", "opt-songname", "opt-artist"]
     .forEach(id => $(id).addEventListener("change", updateDeployPreview));
+  document.querySelectorAll('input[name="opt-lightshow"]')
+    .forEach(r => r.addEventListener("change", updateDeployPreview));
   $("opt-songname").addEventListener("input", updateDeployPreview);
   $("opt-artist").addEventListener("input", updateDeployPreview);
   $("btn-deploy").addEventListener("click", deploy);

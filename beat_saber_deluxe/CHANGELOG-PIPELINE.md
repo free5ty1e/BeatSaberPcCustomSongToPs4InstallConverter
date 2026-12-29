@@ -1,5 +1,53 @@
 # Pipeline Changelog
 
+## v0.5371 (2026-11-14)
+### Added — M14: the lightshow mode (the four lighting controls + the auto beat-matched generation)
+- **THE DISCOVERY (Exp 303): the converter never wrote the lightshows** — the
+  template bundles' stock lightshows (the ORIGINAL song's lighting design) were
+  preserved silently, so every custom song played with the original song's
+  light events firing at the original song's timing (the "dim / oddly-lit
+  environment" reports). The environment (the 3D scene) always resolved from
+  the target slot's pack; the LIGHTING was the variable all along.
+- **`--lightshow-mode` (the config: `lightshow.mode`)** with six modes:
+  - **stock** (the default) — the template's own lightshows, unchanged
+  - **force-off** — no lighting (the environment stays dark)
+  - **force-on** — a steady all-lights-on pattern
+  - **auto** — a beat-matched light show GENERATED from the song's actual audio
+    energy (the PCM decode via fsb5 → the per-beat RMS → the energy-modulated
+    events: the loud beats flash with the multi-group accents, the quiet
+    sections glow dim — the user's "song amplitude" idea)
+  - **follow-on / follow-off** — the custom map's own lighting events (the
+    source files carry them inline in the V4-merged layout) converted to the
+    native indexed stream, with the lights-on/off fallback for the gaps
+- The application: the lightshow TextAssets' content replaced IN PLACE
+  (the save_typetree pattern — the wiring untouched), the event boxes and the
+  fx arrays cleared per mode. 15 new tests (the generation, the follow
+  conversion, the energy analysis, the bundle application with a mocked cab).
+- The webapp 0.6.25: the Deploy tab's **Light show radio group** with the
+  plain-language labels + the environment-vs-lighting independence footnote.
+
+## v0.5370 (2026-11-13)
+### Fixed — Exp 302: the silent previews-loss bug (the validation's extraction-scoped deploys stripped the baked previews)
+- **THE BUG:** `_get_pack_modes_entries` silently fell back to the modes-only
+  bundle whenever the modes+previews variant file was missing from the build
+  dir. Extraction-scoped deploys (the release validation's §6.6 union deploy,
+  whose build dir lacked the custom_songs/ audio) had EMPTY preview maps → no
+  previews variants → modes-only content deployed with a CONSISTENT
+  catalog/redirect triple — while the live redirects were rewritten AWAY from
+  the previews files that still served working bakes. Four packs
+  (britneyspears/bts/camellia/lizzo) lost their custom menu previews (stock
+  preview audio played); billieeilish kept its previews variant (the only one
+  in the extraction's cache).
+- **THE FIXES:** (1) the entries now KEEP the previews name when the live
+  redirect names a previews variant, even if the file is missing locally — the
+  deploy fails LOUDLY instead of regressing silently; (2)
+  `_ensure_previews_variants` warns loudly when a pack's preview map is empty
+  while the live redirect serves a previews variant; (3) the post-deploy CRC
+  guard now validates the file at the REDIRECT target (the game's actual load
+  path) and fails on the entries-vs-redirect skew itself.
+- The repair for the affected packs: `--deploy-pack-modes` from a checkout
+  whose build dir holds the previews variants (the repo cache has fresh ones).
+
 ## v0.5369 (2026-10-25)
 ### Changed — M15.4: the GRID-NATIVE selection (the user's Dragon play-test report)
 - **"Chaotic on Hard, notes a bit off the beat, the wrong note chosen from
